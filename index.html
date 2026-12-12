@@ -279,7 +279,7 @@ const TopCtl = L.Control.extend({
     const d = L.DomUtil.create('div');
     d.innerHTML = `<div class="ctl">${Object.entries(BASES).map(([k, b]) => `<button data-base="${k}">${b.name}</button>`).join('')}</div>
       <div class="ctl" style="margin-top:4px"><button id="mBtn">Measure</button><button id="tBtn" title="Date &amp; time-lapse"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="vertical-align:-3px"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg> <span id="tBtnLbl">Live</span></button></div>
-      <div id="timebar" hidden><button id="tLive" class="on">Live</button><input type="date" id="tDate" min="1981-09-01"><button id="tPrev" title="Back one step">◀</button><select id="tStep"><option value="day">Day</option><option value="week">Week</option><option value="month" selected>Month</option><option value="year">Year</option></select><button id="tNext" title="Forward one step">▶</button><button id="tPlay">Play</button><select id="tSpeed" title="Time-lapse speed"><option value="1600">Slow</option><option value="800" selected>Normal</option><option value="350">Fast</option></select><span id="tLabel">Live · today</span></div>
+      <div id="timebar" hidden><button id="tLive" class="on">Live</button><input type="date" id="tDate" min="1981-09-01"><button id="tPrev" title="Back one step">◀</button><select id="tStep"><option value="day">Day</option><option value="week">Week</option><option value="month" selected>Month</option><option value="year">Year</option></select><button id="tNext" title="Forward one step">▶</button><button id="tPlay">Play</button><select id="tSpeed" title="Time-lapse speed"><option value="3200">Slow</option><option value="1600" selected>Normal</option><option value="800">Fast</option></select><span id="tLabel">Live · today</span></div>
       <div id="mBox" hidden><div id="mTotal"></div><div class="ctl"><button id="mUndo">Undo</button><button id="mClear">Clear</button><button id="mDone">Done</button></div></div>`;
     L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
     return d;
@@ -386,7 +386,9 @@ class Grid {
 const grids = {}, details = {}, detailRun = {};
 const shortDate = t => t ? new Date(t).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: when ? 'numeric' : undefined, timeZone: 'UTC'}) : 'loaded';
 // value of variable j of layer key at a point: fine (zoomed) grid first, then the wide grid
+let SG = null;   // when set, draw from this frame's grids (time-lapse)
 function val(key, j, lat, lon) {
+  if (SG) { const g = SG[key]; return g ? g.val(j, g.w(lat, lon)) : NaN; }
   const d = details[key];
   const g = grids[key];
   if (d && d.forGrid === g) { const v = d.val(j, d.w(lat, lon)); if (v === v) return v; }
@@ -514,7 +516,7 @@ function tOf(o, v) {
 }
 // Water temperature colors stretch to what is on screen, so temperature breaks always stand out
 function autoRange(o, size) {
-  if (!o.auto) return;
+  if (!o.auto || o.frozen) return;
   const vals = [];
   for (let y = 10; y < size.y; y += 24) for (let x = 10; x < size.x; x += 24) {
     const ll = map.containerPointToLatLng([x, y]), v = o.value(ll.lat, ll.lng);
@@ -545,13 +547,14 @@ function renderLegend() {
 }
 
 /* ================= Overlay drawing ================= */
-const dataCanvas = L.DomUtil.create('canvas', 'data-canvas', map.getPane('data'));
+let dataCanvas = L.DomUtil.create('canvas', 'data-canvas', map.getPane('data'));
+let dataCanvas2 = L.DomUtil.create('canvas', 'data-canvas', map.getPane('data'));   // next time-lapse frame, faded in on top
 const flowCanvas = L.DomUtil.create('canvas', 'data-canvas', map.getPane('flow'));
 let overlay = 'speed';
 const DPR = () => Math.min(3, window.devicePixelRatio || 1);
 function placeCanvases() {
   const s = map.getSize(), p = map.containerPointToLayerPoint([0, 0]), r = DPR();
-  for (const c of [dataCanvas, flowCanvas]) {   // draw at the screen's real resolution so lines and colors stay sharp
+  for (const c of [dataCanvas, dataCanvas2, flowCanvas]) {   // draw at the screen's real resolution so lines and colors stay sharp
     L.DomUtil.setPosition(c, p);
     c.width = Math.round(s.x * r); c.height = Math.round(s.y * r);
     c.style.width = s.x + 'px'; c.style.height = s.y + 'px'; c.style.display = '';
@@ -559,13 +562,13 @@ function placeCanvases() {
   }
   return s;
 }
-function drawOverlay(size) {
-  const ctx = dataCanvas.getContext('2d');
+function drawOverlay(size, canvas = dataCanvas, G = null) {
+  const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, size.x, size.y);
-  dataCanvas.style.opacity = $('opacity').value;
+  if (canvas === dataCanvas) canvas.style.opacity = $('opacity').value;
   if (overlay === 'none') return;
   const o = OV[overlay];
-  if (!grids[o.grid]) return;
+  if (!(G || grids)[o.grid]) return;
   autoRange(o, size);
   const step = 2, gw = Math.ceil(size.x / step) + 1, gh = Math.ceil(size.y / step) + 1;
   const img = new ImageData(gw, gh), d = img.data, vals = new Float32Array(gw * gh).fill(NaN);
@@ -618,7 +621,7 @@ function drawIsotherms(ctx, vals, gw, gh, step, o) {
 }
 
 /* ================= Animated offshore currents (Earth Nullschool style) ================= */
-let raf = 0, field = null;
+let raf = 0, field = null, fieldB = null, mixT = 0, lastTs = 0;
 const particleMode = () => { const m = $('pcolor').value; return m !== 'auto' ? m : overlay === 'none' ? 'speed' : (overlay === 'ssh' || overlay === 'anom') ? 'dark' : 'white'; };
 function stopParticles() { cancelAnimationFrame(raf); raf = 0; }
 function buildField(size) {
@@ -639,16 +642,23 @@ function animate(size) {
   stopParticles();
   const ctx = flowCanvas.getContext('2d');
   ctx.clearRect(0, 0, size.x, size.y);
-  if (!$('animate').checked || !field || activeView !== 'ocean') return;
-  const {gw, gh, step, f} = field;
-  const at = (x, y) => { const gx = Math.round(x / step), gy = Math.round(y / step); if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) return -1; const k = (gy * gw + gx) * 3; return f[k] === f[k] ? k : -1; };
+  if (!$('animate').checked || !field || activeView !== 'ocean') {
+    if (movie) { lastTs = 0; const tick = ts => { const dt = lastTs ? Math.min(100, ts - lastTs) : 16; lastTs = ts; movieTick(dt); if (movie) raf = requestAnimationFrame(tick); }; raf = requestAnimationFrame(tick); }
+    return;
+  }
+  const {gw, gh, step} = field;
+  const at = (x, y) => { const f = field.f; return at0(f, x, y); };
+  const at0 = (f, x, y) => { const gx = Math.round(x / step), gy = Math.round(y / step); if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) return -1; const k = (gy * gw + gx) * 3; return f[k] === f[k] ? k : -1; };
   const n = Math.round(size.x * size.y / 230 * $('density').value);
   const seed = p => { for (let t = 0; t < 30; t++) { p.x = Math.random() * size.x; p.y = Math.random() * size.y; if (at(p.x, p.y) >= 0) break; } p.age = 0; p.life = 90 + Math.random() * 110; return p; };
   const P = Array.from({length: n}, () => { const p = seed({}); p.age = Math.random() * p.life; return p; });
   const mode = particleMode(), B = 20;
   const colors = Array.from({length: B}, (_, b) => mode === 'white' ? `rgba(236,241,246,${.38 + .52 * b / B})` : mode === 'dark' ? `rgba(10,20,35,${.6 + .4 * b / B})` : `rgb(${lerpStops(NULL, (b + .5) / B).map(Math.round)})`);
   const K = .08 + 1.1 * $('pspeed').value;   // pixels per frame per knot
-  const frame = () => {
+  const frame = ts => {
+    const dt = lastTs && ts ? Math.min(100, ts - lastTs) : 16; lastTs = ts || 0;
+    if (movie) movieTick(dt);
+    const f = field.f, fb = fieldB && fieldB.f, t = mixT;
     const keep = .92 + .066 * $('trail').value;   // slow fade = long, smooth streaks like Earth Nullschool
     ctx.globalCompositeOperation = 'destination-in';
     ctx.fillStyle = `rgba(0,0,0,${keep})`; ctx.fillRect(0, 0, size.x, size.y);
@@ -657,9 +667,11 @@ function animate(size) {
     for (const p of P) {
       const k = at(p.x, p.y);
       if (k < 0 || ++p.age > p.life) { seed(p); continue; }
-      const nx = p.x + f[k] * K, ny = p.y - f[k + 1] * K;
+      let u = f[k], v = f[k + 1], m = f[k + 2];
+      if (fb && fb[k] === fb[k]) { u += (fb[k] - u) * t; v += (fb[k + 1] - v) * t; m += (fb[k + 2] - m) * t; }
+      const nx = p.x + u * K, ny = p.y - v * K;
       if (Math.abs(nx - p.x) + Math.abs(ny - p.y) < .12) { p.x = nx; p.y = ny; continue; }   // nearly still water: no dots
-      const b = Math.max(0, Math.min(B - 1, Math.floor(f[k + 2] / 3 * B) || 0));
+      const b = Math.max(0, Math.min(B - 1, Math.floor(m / 3 * B) || 0));
       paths[b].push(p.x, p.y, nx, ny); p.x = nx; p.y = ny;
     }
     ctx.lineWidth = mode === 'speed' ? 1 : .8; ctx.lineCap = 'butt';
@@ -671,10 +683,11 @@ function animate(size) {
     }
     raf = requestAnimationFrame(frame);
   };
-  frame();
+  lastTs = 0; frame();
 }
 function redraw() {
   if (activeView !== 'ocean') return;
+  if (movie) return movieRedraw();
   const size = placeCanvases();
   drawOverlay(size);
   field = buildField(size);
@@ -682,7 +695,7 @@ function redraw() {
   renderLegend();
 }
 let detailTimer = 0;
-map.on('zoomstart', () => { stopParticles(); dataCanvas.style.display = flowCanvas.style.display = 'none'; });
+map.on('zoomstart', () => { stopParticles(); dataCanvas.style.display = dataCanvas2.style.display = flowCanvas.style.display = 'none'; });
 map.on('moveend resize', () => {
   redraw(); updateLand(); updateInshore();
   clearTimeout(detailTimer);
@@ -1056,24 +1069,91 @@ async function goto(date) {
   if (when === date) redraw();
 }
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-async function play() {
-  if (!when) { await goto(addStep(today(), $('tStep').value, -12)); }
-  playing = true; $('tPlay').textContent = 'Pause'; $('tPlay').classList.add('on');
-  while (playing) {
-    const t0 = performance.now(), next = addStep(when, $('tStep').value, 1);
-    if (next >= today()) break;
-    neededKeys().forEach(k => fetchGrid(k, addStep(next, $('tStep').value, 1), true).catch(() => {}));   // preload the frame after
-    await goto(next);
-    await sleep(Math.max(0, +$('tSpeed').value - (performance.now() - t0)));
-  }
-  stopPlay();
+/* ---- Time-lapse movie: frames load ahead, colors cross-fade and currents blend between dates ---- */
+let movie = null;
+const frameGrids = (keys, d) => Promise.all(keys.map(k => fetchGrid(k, d, true).catch(() => null))).then(gs => Object.fromEntries(keys.map((k, i) => [k, gs[i]])));
+function queueAhead() {
+  let d = movie.dateB || movie.dateA;
+  for (let i = 0; i < 6; i++) { d = addStep(d, movie.step, 1); if (d >= today()) break; if (!movie.queue.has(d)) movie.queue.set(d, frameGrids(movie.keys, d)); }
 }
-function stopPlay() { playing = false; $('tPlay').textContent = 'Play'; $('tPlay').classList.remove('on'); if (when) { for (const k in grids) delete grids[k]; goto(when); } }
-$('tLive').onclick = () => { playing = false; goto(null); };
-$('tDate').onchange = e => { playing = false; e.target.value && goto(e.target.value); };
-$('tPrev').onclick = () => { playing = false; goto(addStep(when || today(), $('tStep').value, -1)); };
-$('tNext').onclick = () => { playing = false; if (when) goto(addStep(when, $('tStep').value, 1)); };
-$('tPlay').onclick = () => playing ? (playing = false) : play();
+function renderFrame(G, canvas, size) { SG = G; drawOverlay(size, canvas, G); const f = buildField(size); SG = null; return f; }
+function movieRedraw() {
+  const size = placeCanvases();
+  field = renderFrame(movie.A, dataCanvas, size) || {gw: 1, gh: 1, step: 1, f: new Float32Array(3).fill(NaN)};
+  dataCanvas.style.opacity = $('opacity').value;
+  fieldB = movie.B ? renderFrame(movie.B, dataCanvas2, size) : null;
+  dataCanvas2.style.opacity = movie.B ? $('opacity').value * mixT : 0;
+  animate(size); renderLegend();
+}
+function prepareNext() {
+  const m = movie;
+  m.dateB = addStep(m.dateA, m.step, 1);
+  if (m.dateB >= today()) { playing = false; return; }
+  if (!m.queue.has(m.dateB)) m.queue.set(m.dateB, frameGrids(m.keys, m.dateB));
+  queueAhead();
+  m.waiting = true;
+  const want = m.dateB;
+  m.queue.get(want).then(G => {
+    if (movie !== m || m.dateB !== want) return;
+    if (m.keys.length && Object.values(G).every(g => !g)) { m.queue.delete(want); m.dateA = want; prepareNext(); return; }   // no data that day: skip it
+    setTimeout(() => {   // draw off the animation frame so the streaks don't stutter
+      if (movie !== m) return;
+      m.B = G; fieldB = renderFrame(G, dataCanvas2, map.getSize());
+      if (!field || !fieldB || field.f.length !== fieldB.f.length) fieldB = fieldB && field && field.f.length === fieldB.f.length ? fieldB : null;
+      m.t = 0; mixT = 0; m.waiting = false;
+    });
+  });
+}
+function movieTick(dt) {
+  const m = movie;
+  if (!playing) return stopPlay();
+  if (m.waiting || !m.B) return;
+  m.t += dt / +$('tSpeed').value;
+  mixT = Math.min(1, m.t);
+  dataCanvas2.style.opacity = $('opacity').value * mixT;
+  $('tLabel').textContent = fmtDay(mixT > .5 ? m.dateB : m.dateA);
+  $('tBtnLbl').textContent = $('tLabel').textContent;
+  if (m.t < 1) return;
+  // next frame becomes the current one
+  m.queue.delete(m.dateA);
+  m.dateA = m.dateB; m.A = m.B; m.B = null; when = m.dateA; $('tDate').value = when;
+  [dataCanvas, dataCanvas2] = [dataCanvas2, dataCanvas];
+  dataCanvas.style.opacity = $('opacity').value; dataCanvas2.style.opacity = 0;
+  map.getPane('data').appendChild(dataCanvas2);   // keep the incoming frame on top
+  field = fieldB || field; fieldB = null; mixT = 0;
+  for (const k of m.keys) { if (m.A[k]) { grids[k] = m.A[k]; status(k, fmtDay(m.dateA) + (m.A[k].label ? ' · ' + m.A[k].label : ''), 'ok'); } else status(k, 'none for this date', 'bad'); }
+  prepareNext();
+}
+async function play() {
+  if (!when) await goto(addStep(today(), $('tStep').value, -12));
+  playing = true; $('tPlay').textContent = 'Pause'; $('tPlay').classList.add('on');
+  const keys = neededKeys(), o = overlay !== 'none' ? OV[overlay] : null;
+  if (o && o.auto) { autoRange(o, map.getSize()); o.frozen = true; }   // same color scale for the whole movie
+  $('tLabel').textContent = 'Loading frames…';
+  movie = {step: $('tStep').value, keys, dateA: when, dateB: null, A: null, B: null, queue: new Map(), t: 0, waiting: true};
+  const m = movie;
+  queueAhead();
+  m.A = await frameGrids(keys, when);
+  if (movie !== m) return;
+  for (const k of keys) if (m.A[k]) grids[k] = m.A[k];
+  movieRedraw();
+  $('tLabel').textContent = fmtDay(when);
+  prepareNext();
+}
+function stopPlay() {
+  const wasMovie = !!movie;
+  playing = false; movie = null; fieldB = null; mixT = 0;
+  for (const o of Object.values(OV)) o.frozen = false;
+  dataCanvas2.style.opacity = 0;
+  $('tPlay').textContent = 'Play'; $('tPlay').classList.remove('on');
+  if (when) { $('tLabel').textContent = fmtDay(when); for (const k in grids) delete grids[k]; goto(when); }   // reload the sharp version of this day
+  else if (wasMovie) redraw();
+}
+$('tLive').onclick = () => { if (movie) { movie = null; playing = false; stopPlay(); } goto(null); };
+$('tDate').onchange = e => { if (movie) stopPlay(); e.target.value && goto(e.target.value); };
+$('tPrev').onclick = () => { if (movie) { movie = null; stopPlay(); } goto(addStep(when || today(), $('tStep').value, -1)); };
+$('tNext').onclick = () => { if (movie) { movie = null; stopPlay(); } if (when) goto(addStep(when, $('tStep').value, 1)); };
+$('tPlay').onclick = () => playing ? stopPlay() : play();
 L.DomEvent.disableClickPropagation($('timebar'));
 
 /* ================= Mobile panel & start ================= */

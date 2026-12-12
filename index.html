@@ -105,6 +105,7 @@ select{width:100%;background:#11263a;color:var(--ink);border:1px solid var(--lin
    <button class="opt" data-ov="anom">Temp anomaly</button>
    <button class="opt" data-ov="none">Nothing</button>
   </div>
+  <label class="row" style="margin-top:6px"><input type="checkbox" id="breaks" checked> Temperature break lines (on Water temp)</label>
 
   <h2>Currents</h2>
   <label class="row"><input type="checkbox" id="animate" checked> Animate offshore currents</label>
@@ -112,7 +113,7 @@ select{width:100%;background:#11263a;color:var(--ink);border:1px solid var(--lin
   <div class="slider">Particle color<select id="pcolor"><option value="auto">Auto</option><option value="speed">By speed</option><option value="white">White</option><option value="dark">Dark</option></select></div>
   <div class="slider">Speed<input type="range" id="pspeed" min="0" max="1" step="0.05" value="0.2"></div>
   <div class="slider">Density<input type="range" id="density" min="0.3" max="3" step="0.1" value="1.6"></div>
-  <div class="slider">Trail length<input type="range" id="trail" min="0" max="1" step="0.05" value="0.8"></div>
+  <div class="slider">Trail length<input type="range" id="trail" min="0" max="1" step="0.05" value="0.85"></div>
   <div class="slider">Color strength<input type="range" id="opacity" min="0.2" max="1" step="0.05" value="0.9"></div>
 
   <h2>Map</h2>
@@ -151,7 +152,7 @@ const $ = id => document.getElementById(id);
 const CW = 'https://coastwatch.noaa.gov/erddap', PFEG = 'https://coastwatch.pfeg.noaa.gov/erddap';
 // Whole Gulf of Mexico, Florida Straits, Keys, Bahamas and the Gulf Stream
 const R = {S: 17, N: 33, W: -98.5, E: -72};
-const MAX_ROWS = 65000;   // keeps each download to a few MB
+const MAX_ROWS = 65000, DETAIL_ROWS = 140000;   // keeps each download to a few MB
 
 /* ================= Tabs ================= */
 let activeView = 'ocean';
@@ -322,13 +323,13 @@ const SPECS = {
   currents: {sets: [
     {vars: ['u_velocity', 'v_velocity'], time: 'now', alt: true, label: 'RTOFS model', sources: [[PFEG, 'ncepRtofsG2DFore3hrlyProg_LonPM180', 1 / 12]]},
     {vars: ['u_current', 'v_current'], label: 'satellite', sources: [[CW, 'noaacwBLENDEDNRTcurrentsDaily', .25], [PFEG, 'noaacwBLENDEDNRTcurrentsDaily', .25]]}]},
-  sst:  {detail: 7, sets: [{vars: ['analysed_sst'], sources: [[PFEG, 'jplMURSST41', .01], [CW, 'noaacwBLENDEDsstDLDaily', .05]]}]},
-  anom: {detail: 7, sets: [{vars: ['sstAnom'], sources: [[PFEG, 'jplMURSST41anom1day', .01]]}]},
+  sst:  {detail: 5, sets: [{vars: ['analysed_sst'], sources: [[PFEG, 'jplMURSST41', .01], [CW, 'noaacwBLENDEDsstDLDaily', .05]]}]},
+  anom: {detail: 5, sets: [{vars: ['sstAnom'], sources: [[PFEG, 'jplMURSST41anom1day', .01]]}]},
   ssh:  {sets: [{vars: ['sla'], sources: [[CW, 'noaacwBLENDEDsshDaily', .25], [PFEG, 'nesdisSSH1day', .25]]}]},
-  chl:  {detail: 7, sets: [{vars: ['chlor_a'], alt: true, sources: [[CW, 'noaacwNPPN20VIIRSDINEOFDaily', 1 / 24], [PFEG, 'nesdisVHNnoaaSNPPnoaa20NRTchlaGapfilledDaily', 1 / 24], [CW, 'noaacwNPPN20S3ASCIDINEOFDaily', 1 / 12]]}]}
+  chl:  {detail: 6, sets: [{vars: ['chlor_a'], alt: true, sources: [[CW, 'noaacwNPPN20VIIRSDINEOFDaily', 1 / 24], [PFEG, 'nesdisVHNnoaaSNPPnoaa20NRTchlaGapfilledDaily', 1 / 24], [CW, 'noaacwNPPN20S3ASCIDINEOFDaily', 1 / 12]]}]}
 };
 function nowISO() { const d = new Date(); d.setUTCMinutes(0, 0, 0); d.setUTCHours(Math.round(d.getUTCHours() / 3) * 3); return d.toISOString().slice(0, 19) + 'Z'; }
-const strideFor = (box, res) => Math.max(1, Math.ceil(Math.sqrt((box.N - box.S) * (box.E - box.W) / (res * res) / MAX_ROWS)));
+const strideFor = (box, res, rows = MAX_ROWS) => Math.max(1, Math.ceil(Math.sqrt((box.N - box.S) * (box.E - box.W) / (res * res) / rows)));
 function gridURL(src, box, stride) {
   const la = src.asc ? `[(${box.S}):${stride}:(${box.N})]` : `[(${box.N}):${stride}:(${box.S})]`;
   const lo = `[(${box.W}):${stride}:(${box.E})]`;
@@ -417,7 +418,7 @@ async function loadDetail(key) {
   const box = {S: r1(Math.max(R.S, b.getSouth())), N: r1(Math.min(R.N, b.getNorth())), W: r1(Math.max(R.W, b.getWest())), E: r1(Math.min(R.E, b.getEast()))};
   if (box.N <= box.S || box.E <= box.W) return;
   const v = map.getBounds(), d = details[key];
-  const stride = strideFor(box, g.src.res);
+  const stride = strideFor(box, g.src.res, DETAIL_ROWS);
   if (d && d.box.S <= v.getSouth() && d.box.N >= v.getNorth() && d.box.W <= v.getWest() && d.box.E >= v.getEast() && d.stride <= stride) return;
   if (stride >= strideFor(R, g.src.res)) return;   // no finer than what we have
   const run = detailRun[key] = (detailRun[key] || 0) + 1;
@@ -497,9 +498,15 @@ function renderLegend() {
 const dataCanvas = L.DomUtil.create('canvas', 'data-canvas', map.getPane('data'));
 const flowCanvas = L.DomUtil.create('canvas', 'data-canvas', map.getPane('flow'));
 let overlay = 'speed';
+const DPR = () => Math.min(3, window.devicePixelRatio || 1);
 function placeCanvases() {
-  const s = map.getSize(), p = map.containerPointToLayerPoint([0, 0]);
-  for (const c of [dataCanvas, flowCanvas]) { L.DomUtil.setPosition(c, p); c.width = s.x; c.height = s.y; c.style.display = ''; }
+  const s = map.getSize(), p = map.containerPointToLayerPoint([0, 0]), r = DPR();
+  for (const c of [dataCanvas, flowCanvas]) {   // draw at the screen's real resolution so lines and colors stay sharp
+    L.DomUtil.setPosition(c, p);
+    c.width = Math.round(s.x * r); c.height = Math.round(s.y * r);
+    c.style.width = s.x + 'px'; c.style.height = s.y + 'px'; c.style.display = '';
+    c.getContext('2d').setTransform(r, 0, 0, r, 0, 0);
+  }
   return s;
 }
 function drawOverlay(size) {
@@ -510,14 +517,16 @@ function drawOverlay(size) {
   const o = OV[overlay];
   if (!grids[o.grid]) return;
   autoRange(o, size);
-  const step = 3, gw = Math.ceil(size.x / step) + 1, gh = Math.ceil(size.y / step) + 1;
-  const img = new ImageData(gw, gh), d = img.data;
+  const step = 2, gw = Math.ceil(size.x / step) + 1, gh = Math.ceil(size.y / step) + 1;
+  const img = new ImageData(gw, gh), d = img.data, vals = new Float32Array(gw * gh).fill(NaN);
+  const lons = Array.from({length: gw}, (_, x) => map.containerPointToLatLng([x * step, 0]).lng);
   for (let y = 0; y < gh; y++) {
     const lat = map.containerPointToLatLng([0, y * step]).lat;
     for (let x = 0; x < gw; x++) {
-      const v = o.value(lat, map.containerPointToLatLng([x * step, y * step]).lng);
+      const v = o.value(lat, lons[x]);
       if (!(v === v) || (o.log && v <= 0)) continue;
       const c = lerpStops(o.stops, tOf(o, v)), k = (y * gw + x) * 4;
+      vals[y * gw + x] = v;
       d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255;
     }
   }
@@ -525,6 +534,37 @@ function drawOverlay(size) {
   off.getContext('2d').putImageData(img, 0, 0);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(off, -step / 2, -step / 2, gw * step, gh * step);
+  if (overlay === 'sst' && $('breaks').checked) drawIsotherms(ctx, vals, gw, gh, step, o);
+}
+// Temperature break lines (isotherms) by marching squares, labeled in °F
+const EDGES = {1: [['L', 'B']], 2: [['B', 'R']], 3: [['L', 'R']], 4: [['T', 'R']], 5: [['T', 'L'], ['B', 'R']], 6: [['T', 'B']], 7: [['T', 'L']],
+               8: [['T', 'L']], 9: [['T', 'B']], 10: [['T', 'R'], ['L', 'B']], 11: [['T', 'R']], 12: [['L', 'R']], 13: [['B', 'R']], 14: [['L', 'B']]};
+function drawIsotherms(ctx, vals, gw, gh, step, o) {
+  const range = o.max - o.min, iv = range <= 4 ? .5 : range <= 12 ? 1 : 2;
+  const labelEvery = iv === .5 ? 1 : iv, used = new Set();
+  ctx.save(); ctx.lineJoin = 'round'; ctx.font = '600 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let lev = Math.ceil(o.min / iv) * iv; lev <= o.max; lev += iv) {
+    const major = Math.abs(lev / labelEvery - Math.round(lev / labelEvery)) < 1e-6;
+    ctx.beginPath();
+    const labels = [];
+    for (let y = 0; y < gh - 1; y++) for (let x = 0; x < gw - 1; x++) {
+      const a = vals[y * gw + x], b = vals[y * gw + x + 1], c = vals[(y + 1) * gw + x + 1], dd = vals[(y + 1) * gw + x];
+      if (!(a === a && b === b && c === c && dd === dd)) continue;
+      const idx = (a > lev ? 8 : 0) | (b > lev ? 4 : 0) | (c > lev ? 2 : 0) | (dd > lev ? 1 : 0);
+      if (idx === 0 || idx === 15) continue;
+      const P = {T: [x + (lev - a) / (b - a), y], R: [x + 1, y + (lev - b) / (c - b)], B: [x + (lev - dd) / (c - dd), y + 1], L: [x, y + (lev - a) / (dd - a)]};
+      for (const [e1, e2] of EDGES[idx]) {
+        ctx.moveTo(P[e1][0] * step, P[e1][1] * step); ctx.lineTo(P[e2][0] * step, P[e2][1] * step);
+        if (major) { const key = lev + ':' + Math.floor(x * step / 320) + ':' + Math.floor(y * step / 320); if (!used.has(key)) { used.add(key); labels.push([x * step, y * step]); } }
+      }
+    }
+    ctx.strokeStyle = major ? 'rgba(0,0,0,.6)' : 'rgba(0,0,0,.35)'; ctx.lineWidth = major ? 1.1 : .7; ctx.stroke();
+    for (const [lx, ly] of labels) {
+      const t = (iv === .5 ? lev.toFixed(1) : lev.toFixed(0)) + '°';
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.strokeText(t, lx, ly); ctx.fillStyle = '#111'; ctx.fillText(t, lx, ly);
+    }
+  }
+  ctx.restore();
 }
 
 /* ================= Animated offshore currents (Earth Nullschool style) ================= */
@@ -552,14 +592,14 @@ function animate(size) {
   if (!$('animate').checked || !field || activeView !== 'ocean') return;
   const {gw, gh, step, f} = field;
   const at = (x, y) => { const gx = Math.round(x / step), gy = Math.round(y / step); if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) return -1; const k = (gy * gw + gx) * 3; return f[k] === f[k] ? k : -1; };
-  const n = Math.round(size.x * size.y / 150 * $('density').value);
-  const seed = p => { for (let t = 0; t < 30; t++) { p.x = Math.random() * size.x; p.y = Math.random() * size.y; if (at(p.x, p.y) >= 0) break; } p.age = 0; p.life = 60 + Math.random() * 100; return p; };
+  const n = Math.round(size.x * size.y / 230 * $('density').value);
+  const seed = p => { for (let t = 0; t < 30; t++) { p.x = Math.random() * size.x; p.y = Math.random() * size.y; if (at(p.x, p.y) >= 0) break; } p.age = 0; p.life = 90 + Math.random() * 110; return p; };
   const P = Array.from({length: n}, () => { const p = seed({}); p.age = Math.random() * p.life; return p; });
   const mode = particleMode(), B = 20;
-  const colors = Array.from({length: B}, (_, b) => mode === 'white' ? `rgba(255,255,255,${.5 + .4 * b / B})` : mode === 'dark' ? `rgba(10,20,35,${.6 + .4 * b / B})` : `rgb(${lerpStops(NULL, (b + .5) / B).map(Math.round)})`);
+  const colors = Array.from({length: B}, (_, b) => mode === 'white' ? `rgba(236,241,246,${.38 + .52 * b / B})` : mode === 'dark' ? `rgba(10,20,35,${.6 + .4 * b / B})` : `rgb(${lerpStops(NULL, (b + .5) / B).map(Math.round)})`);
   const K = .08 + 1.1 * $('pspeed').value;   // pixels per frame per knot
   const frame = () => {
-    const keep = .85 + .13 * $('trail').value;
+    const keep = .92 + .066 * $('trail').value;   // slow fade = long, smooth streaks like Earth Nullschool
     ctx.globalCompositeOperation = 'destination-in';
     ctx.fillStyle = `rgba(0,0,0,${keep})`; ctx.fillRect(0, 0, size.x, size.y);
     ctx.globalCompositeOperation = 'source-over';
@@ -568,10 +608,11 @@ function animate(size) {
       const k = at(p.x, p.y);
       if (k < 0 || ++p.age > p.life) { seed(p); continue; }
       const nx = p.x + f[k] * K, ny = p.y - f[k + 1] * K;
+      if (Math.abs(nx - p.x) + Math.abs(ny - p.y) < .12) { p.x = nx; p.y = ny; continue; }   // nearly still water: no dots
       const b = Math.max(0, Math.min(B - 1, Math.floor(f[k + 2] / 3 * B) || 0));
       paths[b].push(p.x, p.y, nx, ny); p.x = nx; p.y = ny;
     }
-    ctx.lineWidth = mode === 'speed' ? 1.4 : .9; ctx.lineCap = 'round';
+    ctx.lineWidth = mode === 'speed' ? 1 : .8; ctx.lineCap = 'butt';
     for (let b = 0; b < B; b++) {
       const a = paths[b]; if (!a.length) continue;
       ctx.strokeStyle = colors[b]; ctx.beginPath();
@@ -597,7 +638,7 @@ map.on('moveend resize', () => {
   clearTimeout(detailTimer);
   detailTimer = setTimeout(() => { for (const k of ['sst', 'chl', 'anom']) if (grids[k]) loadDetail(k); }, 500);
 });
-for (const id of ['animate', 'pcolor', 'density', 'pspeed']) $(id).addEventListener('change', redraw);
+for (const id of ['animate', 'pcolor', 'density', 'pspeed', 'breaks']) $(id).addEventListener('change', redraw);
 $('opacity').oninput = () => { dataCanvas.style.opacity = $('opacity').value; };
 
 function setOverlay(key) {

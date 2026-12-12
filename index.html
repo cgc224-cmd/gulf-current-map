@@ -60,12 +60,12 @@ select{width:100%;background:#11263a;color:var(--ink);border:1px solid var(--lin
 .tday{border:1px solid #bbb;background:#f4f7fa;border-radius:4px;padding:2px 9px;cursor:pointer}
 .tday:disabled{opacity:.35}
 #windy iframe{border:0;width:100%;height:100%}
-#timebar{position:absolute;z-index:1000;left:50%;transform:translateX(-50%);bottom:24px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 8px;max-width:calc(100% - 20px)}
+#timebar{display:flex;flex-wrap:wrap;align-items:center;gap:5px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px;margin-top:4px;width:min(330px,calc(100vw - 24px))}
+#timebar[hidden]{display:none}
 #timebar button,#timebar select,#timebar input{background:#11263a;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font:600 13px system-ui;width:auto;color-scheme:dark}
 #timebar button.on{background:var(--accent);color:#04121d;border-color:var(--accent)}
-#tLabel{font:700 14px system-ui;min-width:120px;text-align:center;padding:0 4px}
-@media (min-width:701px){#corner{bottom:24px}}
-@media (max-width:1100px){#timebar{left:auto;right:10px;transform:none;bottom:24px;max-width:min(560px,calc(100% - 20px))}#corner{bottom:120px}}
+#tLabel{font:700 14px system-ui;width:100%;padding:2px 2px 0}
+#tDate{flex:1}
 #links{overflow:auto;padding:20px}
 #links .wrap{max-width:760px;margin:0 auto}
 #links h2{margin:0 0 4px}
@@ -83,10 +83,7 @@ select{width:100%;background:#11263a;color:var(--ink);border:1px solid var(--lin
  #togglePanel{display:block}
  #legend{width:200px}
  #readout{font-size:12px}
- #corner{bottom:138px}
- #timebar{left:8px;right:8px;bottom:16px;max-width:none;gap:4px;padding:5px}
- #timebar button,#timebar select,#timebar input{padding:5px 7px;font-size:12px}
- #tLabel{min-width:0;font-size:13px}
+ #corner{bottom:20px}
  .ctl button,.ctl a{padding:6px 8px;font-size:12px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -103,16 +100,6 @@ select{width:100%;background:#11263a;color:var(--ink);border:1px solid var(--lin
 <section id="ocean" class="view on">
  <div id="map"></div>
  <div id="corner"><div id="legend" hidden></div><div id="readout">Tap anywhere on the water for its temperature.</div></div>
- <div id="timebar">
-  <button id="tLive" class="on">Live</button>
-  <input type="date" id="tDate" min="1981-09-01">
-  <button id="tPrev" title="Back one step">◀</button>
-  <select id="tStep"><option value="day">Day</option><option value="week">Week</option><option value="month" selected>Month</option><option value="year">Year</option></select>
-  <button id="tNext" title="Forward one step">▶</button>
-  <button id="tPlay">Play</button>
-  <select id="tSpeed" title="Time-lapse speed"><option value="1600">Slow</option><option value="800" selected>Normal</option><option value="350">Fast</option></select>
-  <span id="tLabel">Live · today</span>
- </div>
  <button id="togglePanel">Layers</button>
  <div id="panel">
   <h2>Color the water by</h2>
@@ -291,7 +278,8 @@ const TopCtl = L.Control.extend({
   onAdd() {
     const d = L.DomUtil.create('div');
     d.innerHTML = `<div class="ctl">${Object.entries(BASES).map(([k, b]) => `<button data-base="${k}">${b.name}</button>`).join('')}</div>
-      <div class="ctl" style="margin-top:4px"><button id="mBtn">Measure</button><a id="gEarth" target="_blank" rel="noopener">Google Earth here</a></div>
+      <div class="ctl" style="margin-top:4px"><button id="mBtn">Measure</button><button id="tBtn" title="Date &amp; time-lapse"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="vertical-align:-3px"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg> <span id="tBtnLbl">Live</span></button></div>
+      <div id="timebar" hidden><button id="tLive" class="on">Live</button><input type="date" id="tDate" min="1981-09-01"><button id="tPrev" title="Back one step">◀</button><select id="tStep"><option value="day">Day</option><option value="week">Week</option><option value="month" selected>Month</option><option value="year">Year</option></select><button id="tNext" title="Forward one step">▶</button><button id="tPlay">Play</button><select id="tSpeed" title="Time-lapse speed"><option value="1600">Slow</option><option value="800" selected>Normal</option><option value="350">Fast</option></select><span id="tLabel">Live · today</span></div>
       <div id="mBox" hidden><div id="mTotal"></div><div class="ctl"><button id="mUndo">Undo</button><button id="mClear">Clear</button><button id="mDone">Done</button></div></div>`;
     L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
     return d;
@@ -300,8 +288,7 @@ const TopCtl = L.Control.extend({
 new TopCtl().addTo(map);
 document.querySelectorAll('[data-base]').forEach(b => b.onclick = () => setBase(b.dataset.base));
 const gEarthURL = (ll, z) => `https://earth.google.com/web/@${ll.lat.toFixed(5)},${ll.lng.toFixed(5)},0a,${Math.round(36e6 / Math.pow(2, z))}d,35y,0h,0t,0r`;
-const updateGE = () => { $('gEarth').href = gEarthURL(map.getCenter(), map.getZoom()); };
-map.on('moveend', updateGE);
+$('tBtn').onclick = () => { $('timebar').hidden = !$('timebar').hidden; $('tBtn').classList.toggle('on', !$('timebar').hidden); };
 
 /* ================= Data status ================= */
 const STATUS = {};
@@ -1037,7 +1024,7 @@ $('buoys').onchange = e => {
 
 /* ================= Date picker & time-lapse ================= */
 const today = () => new Date().toLocaleDateString('en-CA');
-$('tDate').max = today();
+$('tDate').max = today(); $('tDate').value = today();
 function addStep(d, step, n) {
   const t = new Date(d + 'T12:00:00Z');
   if (step === 'day') t.setUTCDate(t.getUTCDate() + n);
@@ -1057,6 +1044,7 @@ async function goto(date) {
   $('tLive').classList.toggle('on', !when);
   $('tDate').value = when || today();
   $('tLabel').textContent = when ? fmtDay(when) : 'Live · today';
+  $('tBtnLbl').textContent = when ? fmtDay(when) : 'Live';
   // live-only layers: inshore predictions and buoys follow today
   if (!when !== !prev) {
     if (when) { map.removeLayer(buoyLayer); tcLayer.clearLayers(); for (const k in tcMarkers) delete tcMarkers[k]; dropStatus('inshore'); dropStatus('buoys'); }
@@ -1092,7 +1080,6 @@ L.DomEvent.disableClickPropagation($('timebar'));
 $('togglePanel').onclick = () => { $('panel').classList.toggle('open'); $('togglePanel').textContent = $('panel').classList.contains('open') ? 'Close' : 'Layers'; };
 setBase('earth');
 setOverlay('speed');
-updateGE();
 setTimeout(() => load('sst').then(() => {}, () => {}), 400);   // so hover shows water temp right away
 $('buoys').onchange({target: $('buoys')});
 $('tides').onchange({target: $('tides')});

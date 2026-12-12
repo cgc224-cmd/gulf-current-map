@@ -190,8 +190,8 @@ pane('data', 420); pane('flow', 440); pane('land', 445); pane('labels', 450); pa
 const esri = p => `https://server.arcgisonline.com/ArcGIS/rest/services/${p}/MapServer/tile/{z}/{y}/{x}`;
 const CHART = 'https://gis.charttools.noaa.gov/arcgis/rest/services/MarineChart_Services/NOAACharts/MapServer/tile/{z}/{y}/{x}';
 const BASES = {
-  earth:  {name: 'Earth', tiles: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png', {subdomains: 'abcd', maxZoom: 19, attribution: '© OpenStreetMap © CARTO'}),
-           labels: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png', {subdomains: 'abcd', pane: 'labels', maxZoom: 19})},
+  earth:  {name: 'Earth', tiles: L.tileLayer(esri('Canvas/World_Dark_Gray_Base'), {maxZoom: 19, maxNativeZoom: 16, attribution: 'Esri, HERE, Garmin, © OpenStreetMap'}),
+           labels: L.tileLayer(esri('Canvas/World_Dark_Gray_Reference'), {pane: 'labels', maxZoom: 19, maxNativeZoom: 16})},
   sat:    {name: 'Satellite', tiles: L.tileLayer(esri('World_Imagery'), {maxZoom: 20, maxNativeZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics'}),
            labels: L.tileLayer(esri('Reference/World_Boundaries_and_Places'), {pane: 'labels', maxZoom: 20, maxNativeZoom: 19})},
   chart:  {name: 'Chart', tiles: L.tileLayer(CHART, {maxZoom: 19, maxNativeZoom: 16, attribution: 'NOAA Office of Coast Survey'})},

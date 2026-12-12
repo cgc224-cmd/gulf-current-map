@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gulf Current Map</title>
-<meta name="description" content="Live Gulf of Mexico current map for the Tampa Bay coast: animated NOAA currents, water temperature, sea surface height (upwelling/downwelling), chlorophyll, NOAA buoys and tides.">
+<meta name="description" content="Live Gulf of Mexico and Florida current map in the style of Earth Nullschool: animated NOAA currents, inshore tidal currents, water temperature, upwelling/downwelling, chlorophyll, NOAA buoys, tide charts, satellite imagery and a distance ruler.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--bg:#07111b;--panel:#0d1c2bf0;--ink:#e8f0f7;--mute:#9fb4c6;--line:#24405a;--accent:#38c6f4}
@@ -12,11 +12,11 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 header{position:fixed;inset:0 0 auto 0;height:48px;display:flex;align-items:center;gap:6px;padding:0 10px;background:#081522;border-bottom:1px solid var(--line);z-index:2000}
 header h1{font-size:17px;margin:0 10px 0 2px;white-space:nowrap}
-.tab{background:none;border:0;color:var(--mute);font:600 14px system-ui;padding:8px 12px;border-radius:6px;cursor:pointer}
+.tab{background:none;border:0;color:var(--mute);font:600 14px system-ui;padding:8px 12px;border-radius:6px;cursor:pointer;white-space:nowrap}
 .tab.on{background:#16314a;color:var(--ink)}
 .view{position:fixed;inset:48px 0 0 0;display:none}
 .view.on{display:block}
-#map{position:absolute;inset:0;background:#0a1826}
+#map{position:absolute;inset:0;background:#141821}
 #panel{position:absolute;z-index:1000;top:10px;right:10px;width:300px;max-height:calc(100% - 20px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:0 6px 24px #0009}
 #panel h2{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--mute);margin:14px 0 6px}
 #panel h2:first-child{margin-top:0}
@@ -32,29 +32,34 @@ select{width:100%;background:#11263a;color:var(--ink);border:1px solid var(--lin
 #status div{display:flex;justify-content:space-between;gap:8px;padding:1px 0}
 #status .bad{color:#ffab7a}
 #status .ok{color:#8fe3a8}
+.hint{font-size:11px;color:var(--mute);margin:6px 0 0}
 #togglePanel{display:none;position:absolute;z-index:1001;top:10px;right:10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:600 14px system-ui}
 #corner{position:absolute;z-index:1000;left:10px;bottom:24px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;pointer-events:none}
-#legend{pointer-events:auto}
-#readout{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:13px;min-width:220px;max-width:min(360px,70vw);pointer-events:none}
-#readout b{color:#fff}
-#legend{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;width:250px}
+#legend,#readout{background:var(--panel);border:1px solid var(--line);border-radius:8px}
+#legend{padding:8px 10px;font-size:12px;width:250px;pointer-events:auto}
 #legend .bar{height:11px;border-radius:3px;margin:4px 0 2px}
-#legend .ticks{display:flex;justify-content:space-between;color:var(--mute)}
-#legend .ends{display:flex;justify-content:space-between;color:var(--mute);font-size:11px}
+#legend .ticks,#legend .ends{display:flex;justify-content:space-between;color:var(--mute)}
+#legend .ends{font-size:11px}
 #legend .item+.item{margin-top:9px}
+#readout{padding:8px 11px;font-size:13px;min-width:220px;max-width:min(360px,70vw)}
+#readout b{color:#fff}
 .data-canvas{position:absolute;left:0;top:0;pointer-events:none}
 .buoy{background:#06121df0;border:2px solid #fff;border-radius:12px;color:#fff;font:700 12px system-ui;padding:1px 6px;white-space:nowrap;text-align:center;box-shadow:0 1px 4px #000a}
+.tc{display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 1px 2px #000)}
+.tc span{background:#000c;color:#fff;font:700 11px system-ui;border-radius:4px;padding:0 4px;margin-top:-2px;white-space:nowrap}
 .leaflet-popup-content{font-size:13px;line-height:1.45}
 .leaflet-popup-content table{border-collapse:collapse}
 .leaflet-popup-content td{padding:1px 8px 1px 0}
-#windy iframe{border:0;width:100%;height:100%}
-.measure button{background:#0d1c2b;color:#fff;border:1px solid #24405a;border-radius:6px;padding:7px 11px;font:600 13px system-ui;cursor:pointer}
-#mBox{background:#0d1c2bf2;border:1px solid #24405a;border-radius:8px;padding:8px 10px;color:#e8f0f7;font-size:13px;min-width:230px}
+.ctl{display:flex;gap:4px;flex-wrap:wrap}
+.ctl button,.ctl a{background:#0d1c2be8;color:#fff;border:1px solid #24405a;border-radius:6px;padding:7px 10px;font:600 13px system-ui;cursor:pointer;text-decoration:none}
+.ctl button.on{background:var(--accent);color:#04121d;border-color:var(--accent)}
+#mBox{background:#0d1c2bf2;border:1px solid #24405a;border-radius:8px;padding:8px 10px;color:#e8f0f7;font-size:13px;min-width:230px;margin-top:4px}
 #mBox span{color:#9fb4c6}
 #mTotal{margin-bottom:6px}
 .mLabel{background:#000c;color:#ffd54a;font:700 12px system-ui;padding:1px 5px;border-radius:4px;white-space:nowrap}
 .tday{border:1px solid #bbb;background:#f4f7fa;border-radius:4px;padding:2px 9px;cursor:pointer}
 .tday:disabled{opacity:.35}
+#windy iframe{border:0;width:100%;height:100%}
 #links{overflow:auto;padding:20px}
 #links .wrap{max-width:760px;margin:0 auto}
 #links h2{margin:0 0 4px}
@@ -66,13 +71,14 @@ select{width:100%;background:#11263a;color:var(--ink);border:1px solid var(--lin
 @media (max-width:700px){
  header{gap:2px;padding:0 6px}
  header h1{font-size:14px;margin-right:4px}
- .tab{padding:7px 8px;font-size:13px;white-space:nowrap}
+ .tab{padding:7px 8px;font-size:13px}
  #panel{display:none;top:56px;right:8px;left:8px;width:auto;max-height:65%}
  #panel.open{display:block}
  #togglePanel{display:block}
  #legend{width:200px}
  #readout{font-size:12px}
  #corner{bottom:20px}
+ .ctl button,.ctl a{padding:6px 8px;font-size:12px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -101,28 +107,23 @@ select{width:100%;background:#11263a;color:var(--ink);border:1px solid var(--lin
   </div>
 
   <h2>Currents</h2>
-  <label class="row"><input type="checkbox" id="animate" checked> Animate currents</label>
+  <label class="row"><input type="checkbox" id="animate" checked> Animate offshore currents</label>
+  <label class="row"><input type="checkbox" id="inshore" checked> Inshore tidal currents (zoom in)</label>
   <div class="slider">Particle color<select id="pcolor"><option value="auto">Auto</option><option value="speed">By speed</option><option value="white">White</option><option value="dark">Dark</option></select></div>
-  <div class="slider">Speed<input type="range" id="pspeed" min="0" max="1" step="0.05" value="0.35"></div>
-  <div class="slider">Density<input type="range" id="density" min="0.3" max="3" step="0.1" value="1.2"></div>
-  <div class="slider">Trail length<input type="range" id="trail" min="0" max="1" step="0.05" value="0.75"></div>
-  <div class="slider">Color strength<input type="range" id="opacity" min="0.2" max="1" step="0.05" value="0.85"></div>
+  <div class="slider">Speed<input type="range" id="pspeed" min="0" max="1" step="0.05" value="0.2"></div>
+  <div class="slider">Density<input type="range" id="density" min="0.3" max="3" step="0.1" value="1.6"></div>
+  <div class="slider">Trail length<input type="range" id="trail" min="0" max="1" step="0.05" value="0.8"></div>
+  <div class="slider">Color strength<input type="range" id="opacity" min="0.2" max="1" step="0.05" value="0.9"></div>
 
   <h2>Map</h2>
-  <select id="base">
-   <option value="ocean">Ocean floor relief</option>
-   <option value="dark">Dark</option>
-   <option value="sat">Satellite</option>
-   <option value="chart">NOAA nautical chart</option>
-  </select>
   <label class="row"><input type="checkbox" id="buoys" checked> NOAA buoys (water temp)</label>
-  <label class="row"><input type="checkbox" id="tides" checked> Tide charts (tap a blue dot)</label>
+  <label class="row"><input type="checkbox" id="tides" checked> Tide charts (blue dots)</label>
   <label class="row"><input type="checkbox" id="chartOver"> Nautical chart on top</label>
-  <label class="row"><input type="checkbox" id="labels" checked> Place names &amp; depths</label>
+  <label class="row"><input type="checkbox" id="labels" checked> Place names</label>
 
   <h2>Data (NOAA, latest available)</h2>
   <div id="status"></div>
-  <p style="font-size:11px;color:var(--mute);margin:10px 0 0">Satellite and model data, refreshed by NOAA daily. Not for navigation.</p>
+  <p class="hint">Satellite and model data, refreshed by NOAA daily. Water temp and chlorophyll load in finer detail when you zoom in. Not for navigation.</p>
  </div>
 </section>
 
@@ -140,12 +141,14 @@ select{width:100%;background:#11263a;color:var(--ink);border:1px solid var(--lin
 </section>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
 const CW = 'https://coastwatch.noaa.gov/erddap', PFEG = 'https://coastwatch.pfeg.noaa.gov/erddap';
-// Tampa Bay ±80 mi along the coast, and west far enough to cover the whole Loop Current
-const R = {S: 22.5, N: 31, W: -91, E: -80.5};
+// Whole Gulf of Mexico, Florida Straits, Keys, Bahamas and the Gulf Stream
+const R = {S: 17, N: 33, W: -98.5, E: -72};
+const MAX_ROWS = 65000;   // keeps each download to a few MB
 
 /* ================= Tabs ================= */
 let activeView = 'ocean';
@@ -161,7 +164,6 @@ for (const t of document.querySelectorAll('.tab')) t.onclick = () => {
   }
   if (activeView === 'ocean') { map.invalidateSize(); redraw(); } else stopParticles();
 };
-
 const SPOTS = [
   ['Egmont Key', 'egmont_key'], ['Egmont Key, Egmont Channel', 'egmont_key_egmont_channel'],
   ['Egmont Channel Entrance (offshore)', 'egmont-channel-entrance'], ['Anna Maria Key, city pier', 'anna_maria_key_city_pier'],
@@ -175,43 +177,79 @@ const NWS = [
   ['Buoy 42099 – Offshore St. Petersburg', 'https://www.ndbc.noaa.gov/station_page.php?station=42099', 'NDBC buoy observations']];
 $('nws').innerHTML = NWS.map(([n, u, s]) => `<li><a href="${u}" target="_blank" rel="noopener">${n}<small>${s}</small></a></li>`).join('');
 
-/* ================= Map ================= */
-const map = window.gcmMap = L.map('map', {zoomControl: false, worldCopyJump: false, minZoom: 5});
+/* ================= Map, panes, base maps ================= */
+const map = window.gcmMap = L.map('map', {zoomControl: false, minZoom: 4, maxBounds: [[R.S - 6, R.W - 10], [R.N + 6, R.E + 10]]});
 L.control.zoom({position: 'topleft'}).addTo(map);
 map.fitBounds([[24.2, -87.5], [29.6, -81.6]]);
-map.createPane('data').style.zIndex = 420;
-map.createPane('flow').style.zIndex = 440;
-map.createPane('labels').style.zIndex = 450;
-map.getPane('labels').style.pointerEvents = 'none';
-map.createPane('top').style.zIndex = 470;
+const pane = (n, z, events) => { const p = map.createPane(n); p.style.zIndex = z; if (!events) p.style.pointerEvents = 'none'; };
+pane('data', 420); pane('flow', 440); pane('land', 445); pane('labels', 450); pane('top', 470, true);
 
 const esri = p => `https://server.arcgisonline.com/ArcGIS/rest/services/${p}/MapServer/tile/{z}/{y}/{x}`;
-const bases = {
-  ocean: L.tileLayer(esri('Ocean/World_Ocean_Base'), {maxZoom: 19, maxNativeZoom: 13, attribution: 'Esri, GEBCO, NOAA, DeLorme'}),
-  dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png', {subdomains: 'abcd', maxZoom: 19, attribution: '© OpenStreetMap © CARTO'}),
-  sat: L.tileLayer(esri('World_Imagery'), {maxZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics'}),
-  chart: L.tileLayer('https://gis.charttools.noaa.gov/arcgis/rest/services/MarineChart_Services/NOAACharts/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19, maxNativeZoom: 16, attribution: 'NOAA Office of Coast Survey'})
+const CHART = 'https://gis.charttools.noaa.gov/arcgis/rest/services/MarineChart_Services/NOAACharts/MapServer/tile/{z}/{y}/{x}';
+const BASES = {
+  earth:  {name: 'Earth', tiles: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png', {subdomains: 'abcd', maxZoom: 19, attribution: '© OpenStreetMap © CARTO'}),
+           labels: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png', {subdomains: 'abcd', pane: 'labels', maxZoom: 19})},
+  sat:    {name: 'Satellite', tiles: L.tileLayer(esri('World_Imagery'), {maxZoom: 20, maxNativeZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics'}),
+           labels: L.tileLayer(esri('Reference/World_Boundaries_and_Places'), {pane: 'labels', maxZoom: 20, maxNativeZoom: 19})},
+  chart:  {name: 'Chart', tiles: L.tileLayer(CHART, {maxZoom: 19, maxNativeZoom: 16, attribution: 'NOAA Office of Coast Survey'})},
+  relief: {name: 'Bottom', tiles: L.tileLayer(esri('Ocean/World_Ocean_Base'), {maxZoom: 19, maxNativeZoom: 13, attribution: 'Esri, GEBCO, NOAA, DeLorme'}),
+           labels: L.tileLayer(esri('Ocean/World_Ocean_Reference'), {pane: 'labels', maxZoom: 19, maxNativeZoom: 13})}
 };
-let base = bases.ocean.addTo(map);
-$('base').onchange = e => { map.removeLayer(base); base = bases[e.target.value].addTo(map); base.bringToBack(); };
-const labels = L.tileLayer(esri('Ocean/World_Ocean_Reference'), {pane: 'labels', maxZoom: 19, maxNativeZoom: 13}).addTo(map);
-$('labels').onchange = e => e.target.checked ? labels.addTo(map) : map.removeLayer(labels);
-const chartOver = L.tileLayer('https://gis.charttools.noaa.gov/arcgis/rest/services/MarineChart_Services/NOAACharts/MapServer/tile/{z}/{y}/{x}', {pane: 'labels', maxZoom: 19, maxNativeZoom: 16, opacity: .75});
+let baseKey = 'earth';
+function setBase(k) {
+  for (const [key, b] of Object.entries(BASES)) { map.removeLayer(b.tiles); b.labels && map.removeLayer(b.labels); }
+  baseKey = k;
+  const b = BASES[k];
+  b.tiles.addTo(map).bringToBack();
+  if (b.labels && $('labels').checked) b.labels.addTo(map);
+  document.querySelectorAll('[data-base]').forEach(x => x.classList.toggle('on', x.dataset.base === k));
+  if (k === 'sat' && overlay !== 'none') setOverlay('none');   // let the flats and bars show through
+  updateLand();
+}
+$('labels').onchange = () => setBase(baseKey);
+const chartOver = L.tileLayer(CHART, {pane: 'labels', maxZoom: 19, maxNativeZoom: 16, opacity: .75});
 $('chartOver').onchange = e => e.target.checked ? chartOver.addTo(map) : map.removeLayer(chartOver);
+
+// Earth Nullschool style land: dark gray fill with a white shoreline (zoomed out)
+let land = null;
+fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-50m.json').then(r => r.json()).then(t => {
+  land = L.geoJSON(topojson.feature(t, t.objects.land), {pane: 'land', interactive: false, style: {color: '#e9eef2', weight: 1, opacity: .85, fillColor: '#2f3236', fillOpacity: 1}});
+  updateLand();
+}).catch(() => {});
+function updateLand() {
+  if (!land) return;
+  const show = baseKey === 'earth' && map.getZoom() <= 8;
+  if (show && !map.hasLayer(land)) land.addTo(map); else if (!show && map.hasLayer(land)) map.removeLayer(land);
+}
+
+// Base-map switcher, measure tool and Google Earth link (top left)
+const TopCtl = L.Control.extend({
+  options: {position: 'topleft'},
+  onAdd() {
+    const d = L.DomUtil.create('div');
+    d.innerHTML = `<div class="ctl">${Object.entries(BASES).map(([k, b]) => `<button data-base="${k}">${b.name}</button>`).join('')}</div>
+      <div class="ctl" style="margin-top:4px"><button id="mBtn">Measure</button><a id="gEarth" target="_blank" rel="noopener">Google Earth here</a></div>
+      <div id="mBox" hidden><div id="mTotal"></div><div class="ctl"><button id="mUndo">Undo</button><button id="mClear">Clear</button><button id="mDone">Done</button></div></div>`;
+    L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+    return d;
+  }
+});
+new TopCtl().addTo(map);
+document.querySelectorAll('[data-base]').forEach(b => b.onclick = () => setBase(b.dataset.base));
+const gEarthURL = (ll, z) => `https://earth.google.com/web/@${ll.lat.toFixed(5)},${ll.lng.toFixed(5)},0a,${Math.round(36e6 / Math.pow(2, z))}d,35y,0h,0t,0r`;
+const updateGE = () => { $('gEarth').href = gEarthURL(map.getCenter(), map.getZoom()); };
+map.on('moveend', updateGE);
 
 /* ================= Data status ================= */
 const STATUS = {};
-function status(key, text, cls = '') { STATUS[key] = {text, cls}; renderStatus(); }
-const NAMES = {currents: 'Currents', sst: 'Water temp', anom: 'Temp anomaly', ssh: 'Sea height', chl: 'Chlorophyll', buoys: 'Buoys', tides: 'Tide stations'};
-function renderStatus() {
-  $('status').innerHTML = Object.entries(STATUS).map(([k, s]) => `<div><span>${NAMES[k] || k}</span><span class="${s.cls}">${esc(s.text)}</span></div>`).join('');
-}
+const NAMES = {currents: 'Offshore currents', inshore: 'Inshore currents', sst: 'Water temp', anom: 'Temp anomaly', ssh: 'Sea height', chl: 'Chlorophyll', buoys: 'Buoys', tides: 'Tide stations'};
+function status(key, text, cls = '') { STATUS[key] = {text, cls}; $('status').innerHTML = Object.entries(STATUS).map(([k, s]) => `<div><span>${NAMES[k] || k}</span><span class="${s.cls}">${esc(s.text)}</span></div>`).join(''); }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
 /* ================= ERDDAP access (fetch, then JSONP if the browser blocks it) ================= */
 const noCors = {};
 let cbN = 0;
-function jsonp(url, ms = 90000) {
+function jsonp(url, ms = 120000) {
   return new Promise((res, rej) => {
     const cb = '__erd' + (++cbN), s = document.createElement('script');
     const done = () => { delete window[cb]; s.remove(); clearTimeout(t); };
@@ -234,22 +272,31 @@ async function getJSON(url, server) {
 }
 
 /* ================= Gridded data ================= */
+// res = native grid spacing in degrees; strides are picked so each download stays small
 const SPECS = {
-  currents: {vars: ['u_velocity', 'v_velocity'], time: 'now', altFirst: true, label: 'RTOFS model',
-             fallback: {vars: ['u_current', 'v_current'], label: 'satellite', sources: [[CW, 'noaacwBLENDEDNRTcurrentsDaily', 1], [PFEG, 'noaacwBLENDEDNRTcurrentsDaily', 1]]},
-             sources: [[PFEG, 'ncepRtofsG2DFore3hrlyProg_LonPM180', 1]]},
-  sst:      {vars: ['analysed_sst'], sources: [[PFEG, 'jplMURSST41', 3], [CW, 'noaacwBLENDEDsstDLDaily', 1]]},
-  anom:     {vars: ['sstAnom'], sources: [[PFEG, 'jplMURSST41anom1day', 4]]},
-  ssh:      {vars: ['sla'], sources: [[CW, 'noaacwBLENDEDsshDaily', 1], [PFEG, 'nesdisSSH1day', 1]]},
-  chl:      {vars: ['chlor_a'], altFirst: true, sources: [[CW, 'noaacwNPPN20VIIRSDINEOFDaily', 1], [PFEG, 'nesdisVHNnoaaSNPPnoaa20NRTchlaGapfilledDaily', 1], [CW, 'noaacwNPPN20S3ASCIDINEOFDaily', 1]]}
+  currents: {sets: [
+    {vars: ['u_velocity', 'v_velocity'], time: 'now', alt: true, label: 'RTOFS model', sources: [[PFEG, 'ncepRtofsG2DFore3hrlyProg_LonPM180', 1 / 12]]},
+    {vars: ['u_current', 'v_current'], label: 'satellite', sources: [[CW, 'noaacwBLENDEDNRTcurrentsDaily', .25], [PFEG, 'noaacwBLENDEDNRTcurrentsDaily', .25]]}]},
+  sst:  {detail: 7, sets: [{vars: ['analysed_sst'], sources: [[PFEG, 'jplMURSST41', .01], [CW, 'noaacwBLENDEDsstDLDaily', .05]]}]},
+  anom: {detail: 7, sets: [{vars: ['sstAnom'], sources: [[PFEG, 'jplMURSST41anom1day', .01]]}]},
+  ssh:  {sets: [{vars: ['sla'], sources: [[CW, 'noaacwBLENDEDsshDaily', .25], [PFEG, 'nesdisSSH1day', .25]]}]},
+  chl:  {detail: 7, sets: [{vars: ['chlor_a'], alt: true, sources: [[CW, 'noaacwNPPN20VIIRSDINEOFDaily', 1 / 24], [PFEG, 'nesdisVHNnoaaSNPPnoaa20NRTchlaGapfilledDaily', 1 / 24], [CW, 'noaacwNPPN20S3ASCIDINEOFDaily', 1 / 12]]}]}
 };
 function nowISO() { const d = new Date(); d.setUTCMinutes(0, 0, 0); d.setUTCHours(Math.round(d.getUTCHours() / 3) * 3); return d.toISOString().slice(0, 19) + 'Z'; }
-function gridURL(server, id, vars, stride, alt, asc, time) {
-  const la = asc ? `[(${R.S}):${stride}:(${R.N})]` : `[(${R.N}):${stride}:(${R.S})]`;
-  const lo = `[(${R.W}):${stride}:(${R.E})]`;
-  const t = time === 'now' ? `[(${nowISO()})]` : '[(last)]';
-  const q = vars.map(v => `${v}${t}${alt ? '[0]' : ''}${la}${lo}`).join(',');
-  return `${server}/griddap/${id}.json?${encodeURIComponent(q)}`;
+const strideFor = (box, res) => Math.max(1, Math.ceil(Math.sqrt((box.N - box.S) * (box.E - box.W) / (res * res) / MAX_ROWS)));
+function gridURL(src, box, stride) {
+  const la = src.asc ? `[(${box.S}):${stride}:(${box.N})]` : `[(${box.N}):${stride}:(${box.S})]`;
+  const lo = `[(${box.W}):${stride}:(${box.E})]`;
+  const t = src.time === 'now' ? `[(${nowISO()})]` : '[(last)]';
+  const q = src.vars.map(v => `${v}${t}${src.alt ? '[0]' : ''}${la}${lo}`).join(',');
+  return `${src.srv}/griddap/${src.id}.json?${encodeURIComponent(q)}`;
+}
+function frac(a, x) {           // fractional index of x in a sorted array
+  const n = a.length;
+  if (!(x >= a[0] && x <= a[n - 1])) return -1;
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m] <= x) lo = m; else hi = m; }
+  return lo + (x - a[lo]) / ((a[hi] - a[lo]) || 1);
 }
 class Grid {
   constructor(table, vars) {
@@ -264,14 +311,13 @@ class Grid {
     this.v = vars.map(() => new Float32Array(this.nla * this.nlo).fill(NaN));
     for (const r of rows) {
       const k = mla.get(r[iLa]) * this.nlo + mlo.get(r[iLo]);
-      iv.forEach((ci, j) => { const x = r[ci]; if (x !== null && x !== undefined && isFinite(x)) this.v[j][k] = x; });
+      iv.forEach((ci, j) => { const x = r[ci]; if (x !== null && x !== undefined && isFinite(x) && Math.abs(x) < 1e20) this.v[j][k] = x; });
     }
     this.time = iT >= 0 ? rows[0][iT] : '';
   }
-  // bilinear weights; tolerates one missing corner so the field reaches the coast
-  w(lat, lon) {
+  w(lat, lon) {   // bilinear weights; one missing corner is tolerated so data reaches the coast
     const fy = frac(this.la, lat), fx = frac(this.lo, lon);
-    if (!(fy >= 0 && fx >= 0 && fy <= this.nla - 1 && fx <= this.nlo - 1)) return null;
+    if (fy < 0 || fx < 0) return null;
     const y0 = Math.min(this.nla - 2, Math.floor(fy)), x0 = Math.min(this.nlo - 2, Math.floor(fx)), ty = fy - y0, tx = fx - x0;
     const i = y0 * this.nlo + x0;
     return [i, i + 1, i + this.nlo, i + this.nlo + 1, (1 - tx) * (1 - ty), tx * (1 - ty), (1 - tx) * ty, tx * ty];
@@ -283,36 +329,34 @@ class Grid {
     return w >= .5 ? s / w : NaN;
   }
 }
-function frac(a, x) {           // fractional index of x in a sorted array
-  const n = a.length;
-  if (!(x >= a[0] && x <= a[n - 1])) return -1;
-  let lo = 0, hi = n - 1;
-  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m] <= x) lo = m; else hi = m; }
-  return lo + (x - a[lo]) / ((a[hi] - a[lo]) || 1);
-}
-const grids = {}, loading = {};
+const grids = {}, details = {}, loading = {}, detailRun = {};
 const shortDate = t => t ? new Date(t).toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'}) : 'loaded';
+// value of variable j of layer key at a point: fine (zoomed) grid first, then the wide grid
+function val(key, j, lat, lon) {
+  const d = details[key];
+  if (d) { const v = d.val(j, d.w(lat, lon)); if (v === v) return v; }
+  const g = grids[key];
+  return g ? g.val(j, g.w(lat, lon)) : NaN;
+}
 function load(key) {
   if (grids[key]) return Promise.resolve(grids[key]);
   if (loading[key]) return loading[key];
-  const spec = SPECS[key];
   status(key, 'loading…');
   loading[key] = (async () => {
     let err = Error('no source answered');
-    for (const sp of spec.fallback ? [spec, {...spec.fallback, altFirst: false, time: null}] : [spec])
-    for (const [srv, id, stride] of sp.sources) {
-      let serverDown = false;
-      for (const alt of sp.altFirst ? [true, false] : [false, true]) {
-        for (const asc of [true, false]) {
-          if (serverDown) break;
-          try {
-            const j = await getJSON(gridURL(srv, id, sp.vars, stride, alt, asc, sp.time), srv);
-            const g = new Grid(j.table, sp.vars);
-            grids[key] = g;
-            status(key, shortDate(g.time) + (sp.label ? ' · ' + sp.label : ''), 'ok');
-            return g;
-          } catch (e) { err = e; if (e.timeout) serverDown = true; }
-        }
+    for (const set of SPECS[key].sets) for (const [srv, id, res] of set.sources) {
+      let down = false;
+      for (const alt of set.alt ? [true, false] : [false, true]) for (const asc of [true, false]) {
+        if (down) break;
+        const src = {srv, id, res, vars: set.vars, time: set.time, alt, asc};
+        try {
+          const j = await getJSON(gridURL(src, R, strideFor(R, res)), srv);
+          const g = new Grid(j.table, set.vars);
+          g.src = src; grids[key] = g;
+          status(key, shortDate(g.time) + (set.label ? ' · ' + set.label : ''), 'ok');
+          loadDetail(key);
+          return g;
+        } catch (e) { err = e; if (e.timeout) down = true; }
       }
     }
     throw err;
@@ -320,12 +364,33 @@ function load(key) {
   loading[key].catch(e => { status(key, 'unavailable', 'bad'); console.warn(key, e); loading[key] = null; });
   return loading[key];
 }
+// When zoomed in, fetch the visible area again at full resolution
+async function loadDetail(key) {
+  const spec = SPECS[key], g = grids[key];
+  if (!spec.detail || !g || map.getZoom() < spec.detail) return;
+  const b = map.getBounds().pad(.3), r1 = x => Math.round(x * 10) / 10;
+  const box = {S: r1(Math.max(R.S, b.getSouth())), N: r1(Math.min(R.N, b.getNorth())), W: r1(Math.max(R.W, b.getWest())), E: r1(Math.min(R.E, b.getEast()))};
+  if (box.N <= box.S || box.E <= box.W) return;
+  const v = map.getBounds(), d = details[key];
+  const stride = strideFor(box, g.src.res);
+  if (d && d.box.S <= v.getSouth() && d.box.N >= v.getNorth() && d.box.W <= v.getWest() && d.box.E >= v.getEast() && d.stride <= stride) return;
+  if (stride >= strideFor(R, g.src.res)) return;   // no finer than what we have
+  const run = detailRun[key] = (detailRun[key] || 0) + 1;
+  try {
+    const j = await getJSON(gridURL(g.src, box, stride), g.src.srv);
+    if (run !== detailRun[key]) return;
+    const dg = new Grid(j.table, g.src.vars); dg.box = box; dg.stride = stride;
+    details[key] = dg;
+    if (overlay !== 'none' && OV[overlay].grid === key) redraw();
+  } catch (e) { console.warn('detail', key, e); }
+}
 
 /* ================= Colors ================= */
+// Earth Nullschool-style current scale: navy → blue → green → pale yellow → salmon/red
+const NULL = [[0, [14, 18, 64]], [.07, [22, 30, 112]], [.17, [36, 56, 170]], [.3, [46, 120, 168]], [.43, [70, 170, 110]], [.56, [150, 205, 115]], [.68, [225, 225, 140]], [.8, [238, 210, 150]], [.9, [232, 140, 112]], [1, [205, 70, 82]]];
 const TURBO = [[0, [48, 18, 59]], [.1, [65, 69, 171]], [.2, [70, 117, 237]], [.3, [57, 162, 252]], [.4, [27, 207, 212]], [.5, [36, 236, 166]], [.6, [97, 252, 108]], [.7, [164, 252, 59]], [.8, [209, 232, 52]], [.88, [243, 198, 58]], [.94, [250, 140, 40]], [1, [200, 40, 20]]];
 const DIVERGE = [[0, [5, 48, 97]], [.18, [33, 102, 172]], [.36, [120, 180, 215]], [.5, [240, 240, 240]], [.64, [244, 165, 130]], [.82, [214, 96, 77]], [1, [103, 0, 31]]];
 const CHL = [[0, [50, 20, 110]], [.18, [35, 70, 190]], [.36, [25, 150, 215]], [.52, [40, 190, 140]], [.68, [120, 205, 60]], [.84, [225, 200, 50]], [1, [150, 85, 30]]];
-const SPEED = [[0, [22, 40, 110]], [.07, [32, 90, 190]], [.15, [40, 165, 225]], [.27, [60, 210, 130]], [.4, [235, 230, 70]], [.53, [250, 150, 45]], [.7, [240, 60, 50]], [1, [205, 45, 170]]];
 function lerpStops(stops, t) {
   if (!(t > 0)) return stops[0][1];
   if (t >= 1) return stops[stops.length - 1][1];
@@ -336,39 +401,41 @@ function lerpStops(stops, t) {
 }
 const toF = c => (c > 200 ? c - 273.15 : c) * 9 / 5 + 32;
 const OV = {
-  speed: {grid: 'currents', title: 'Current speed', unit: 'kn', stops: SPEED, min: 0, max: 3, pow: .65,
-    value: (g, W) => { const u = g.val(0, W), v = g.val(1, W); return Math.hypot(u, v) * 1.944; }, fmt: v => v.toFixed(1)},
+  speed: {grid: 'currents', title: 'Current speed', unit: 'kn', stops: NULL, min: 0, max: 3,
+    value: (la, lo) => Math.hypot(val('currents', 0, la, lo), val('currents', 1, la, lo)) * 1.944, fmt: v => v.toFixed(1)},
   sst: {grid: 'sst', title: 'Water temperature', unit: '°F', stops: TURBO, auto: true,
-    value: (g, W) => toF(g.val(0, W)), fmt: v => v.toFixed(1)},
+    value: (la, lo) => toF(val('sst', 0, la, lo)), fmt: v => v.toFixed(1)},
   anom: {grid: 'anom', title: 'Temperature vs. normal', unit: '°F', stops: DIVERGE, min: -5, max: 5,
-    value: (g, W) => g.val(0, W) * 1.8, fmt: v => (v > 0 ? '+' : '') + v.toFixed(1), ends: ['Colder than normal', 'Warmer than normal']},
+    value: (la, lo) => val('anom', 0, la, lo) * 1.8, fmt: v => (v > 0 ? '+' : '') + v.toFixed(1), ends: ['Colder than normal', 'Warmer than normal']},
   ssh: {grid: 'ssh', title: 'Sea surface height', unit: 'cm', stops: DIVERGE, min: -35, max: 35,
-    value: (g, W) => g.val(0, W) * 100, fmt: v => (v > 0 ? '+' : '') + v.toFixed(0), ends: ['Low · upwelling', 'High · downwelling']},
+    value: (la, lo) => val('ssh', 0, la, lo) * 100, fmt: v => (v > 0 ? '+' : '') + v.toFixed(0), ends: ['Low · upwelling', 'High · downwelling']},
   chl: {grid: 'chl', title: 'Chlorophyll', unit: 'mg/m³', stops: CHL, min: .03, max: 10, log: true,
-    value: (g, W) => g.val(0, W), fmt: v => v < 1 ? v.toFixed(2) : v.toFixed(1), ends: ['Clear blue water', 'Green / dirty water']}
+    value: (la, lo) => val('chl', 0, la, lo), fmt: v => v < 1 ? v.toFixed(2) : v.toFixed(1), ends: ['Clear blue water', 'Green / dirty water']}
 };
 function tOf(o, v) {
   if (o.log) return (Math.log10(v) - Math.log10(o.min)) / (Math.log10(o.max) - Math.log10(o.min));
-  const t = (v - o.min) / (o.max - o.min);
-  return o.pow ? Math.pow(Math.max(0, t), o.pow) : t;
+  return (v - o.min) / (o.max - o.min);
 }
-function autoRange(o, g) {
-  if (!o.auto || o._ranged === g) return;
+// Water temperature colors stretch to what is on screen, so temperature breaks always stand out
+function autoRange(o, size) {
+  if (!o.auto) return;
   const vals = [];
-  const a = g.v[0];
-  for (let i = 0; i < a.length; i += 3) if (a[i] === a[i]) vals.push(toF(a[i]));
-  vals.sort((x, y) => x - y);
-  o.min = Math.floor(vals[Math.floor(vals.length * .02)] || 60);
-  o.max = Math.ceil(vals[Math.floor(vals.length * .98)] || 86);
-  if (o.max - o.min < 4) o.max = o.min + 4;
-  o._ranged = g;
+  for (let y = 10; y < size.y; y += 24) for (let x = 10; x < size.x; x += 24) {
+    const ll = map.containerPointToLatLng([x, y]), v = o.value(ll.lat, ll.lng);
+    if (v === v) vals.push(v);
+  }
+  if (vals.length < 10) { o.min = o.min ?? 60; o.max = o.max ?? 86; return; }
+  vals.sort((a, b) => a - b);
+  o.min = Math.floor(vals[Math.floor(vals.length * .02)] * 2) / 2;
+  o.max = Math.ceil(vals[Math.floor(vals.length * .98)] * 2) / 2;
+  if (o.max - o.min < 3) { const m = (o.max + o.min) / 2; o.min = m - 1.5; o.max = m + 1.5; }
 }
 
 /* ================= Legend ================= */
 function legendItem(o) {
   const grad = o.stops.map(([t, c]) => `rgb(${c.map(Math.round)}) ${(t * 100).toFixed(0)}%`).join(',');
   const ticks = [0, .25, .5, .75, 1].map(t => {
-    const v = o.log ? Math.pow(10, Math.log10(o.min) + t * (Math.log10(o.max) - Math.log10(o.min))) : o.min + (o.pow ? Math.pow(t, 1 / o.pow) : t) * (o.max - o.min);
+    const v = o.log ? Math.pow(10, Math.log10(o.min) + t * (Math.log10(o.max) - Math.log10(o.min))) : o.min + t * (o.max - o.min);
     return `<span>${o.fmt(v)}</span>`;
   }).join('');
   return `<div class="item"><b>${o.title}</b> (${o.unit})<div class="bar" style="background:linear-gradient(90deg,${grad})"></div><div class="ticks">${ticks}</div>${o.ends ? `<div class="ends"><span>${o.ends[0]}</span><span>${o.ends[1]}</span></div>` : ''}</div>`;
@@ -376,7 +443,7 @@ function legendItem(o) {
 function renderLegend() {
   const items = [];
   if (overlay !== 'none' && grids[OV[overlay].grid]) items.push(legendItem(OV[overlay]));
-  if ($('animate').checked && particleMode() === 'speed' && overlay !== 'speed' && grids.currents) items.push(legendItem({...OV.speed, title: 'Current speed (streaks)'}));
+  if ((($('animate').checked && particleMode() === 'speed') || ($('inshore').checked && map.getZoom() >= INSHORE_ZOOM)) && overlay !== 'speed') items.push(legendItem({...OV.speed, title: 'Current speed'}));
   $('legend').innerHTML = items.join('');
   $('legend').hidden = !items.length;
 }
@@ -395,16 +462,15 @@ function drawOverlay(size) {
   ctx.clearRect(0, 0, size.x, size.y);
   dataCanvas.style.opacity = $('opacity').value;
   if (overlay === 'none') return;
-  const o = OV[overlay], g = grids[o.grid];
-  if (!g) return;
-  autoRange(o, g);
+  const o = OV[overlay];
+  if (!grids[o.grid]) return;
+  autoRange(o, size);
   const step = 3, gw = Math.ceil(size.x / step) + 1, gh = Math.ceil(size.y / step) + 1;
   const img = new ImageData(gw, gh), d = img.data;
   for (let y = 0; y < gh; y++) {
     const lat = map.containerPointToLatLng([0, y * step]).lat;
     for (let x = 0; x < gw; x++) {
-      const lon = map.containerPointToLatLng([x * step, y * step]).lng;
-      const v = o.value(g, g.w(lat, lon));
+      const v = o.value(lat, map.containerPointToLatLng([x * step, y * step]).lng);
       if (!(v === v) || (o.log && v <= 0)) continue;
       const c = lerpStops(o.stops, tOf(o, v)), k = (y * gw + x) * 4;
       d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255;
@@ -416,19 +482,19 @@ function drawOverlay(size) {
   ctx.drawImage(off, -step / 2, -step / 2, gw * step, gh * step);
 }
 
-/* ================= Animated currents (Earth Nullschool style) ================= */
+/* ================= Animated offshore currents (Earth Nullschool style) ================= */
 let raf = 0, field = null;
 const particleMode = () => { const m = $('pcolor').value; return m !== 'auto' ? m : overlay === 'none' ? 'speed' : (overlay === 'ssh' || overlay === 'anom') ? 'dark' : 'white'; };
 function stopParticles() { cancelAnimationFrame(raf); raf = 0; }
 function buildField(size) {
-  const g = grids.currents; if (!g) return null;
+  if (!grids.currents) return null;
   const step = 4, gw = Math.ceil(size.x / step) + 1, gh = Math.ceil(size.y / step) + 1;
   const f = new Float32Array(gw * gh * 3).fill(NaN);
   for (let y = 0; y < gh; y++) {
     const lat = map.containerPointToLatLng([0, y * step]).lat;
     for (let x = 0; x < gw; x++) {
-      const W = g.w(lat, map.containerPointToLatLng([x * step, y * step]).lng);
-      const u = g.val(0, W), v = g.val(1, W);
+      const lon = map.containerPointToLatLng([x * step, y * step]).lng;
+      const u = val('currents', 0, lat, lon), v = val('currents', 1, lat, lon);
       if (u === u && v === v) { const k = (y * gw + x) * 3; f[k] = u * 1.944; f[k + 1] = v * 1.944; f[k + 2] = Math.hypot(u, v) * 1.944; }
     }
   }
@@ -441,14 +507,14 @@ function animate(size) {
   if (!$('animate').checked || !field || activeView !== 'ocean') return;
   const {gw, gh, step, f} = field;
   const at = (x, y) => { const gx = Math.round(x / step), gy = Math.round(y / step); if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) return -1; const k = (gy * gw + gx) * 3; return f[k] === f[k] ? k : -1; };
-  const n = Math.round(size.x * size.y / 180 * $('density').value);
-  const seed = p => { for (let t = 0; t < 30; t++) { p.x = Math.random() * size.x; p.y = Math.random() * size.y; if (at(p.x, p.y) >= 0) break; } p.age = 0; p.life = 50 + Math.random() * 90; return p; };
+  const n = Math.round(size.x * size.y / 150 * $('density').value);
+  const seed = p => { for (let t = 0; t < 30; t++) { p.x = Math.random() * size.x; p.y = Math.random() * size.y; if (at(p.x, p.y) >= 0) break; } p.age = 0; p.life = 60 + Math.random() * 100; return p; };
   const P = Array.from({length: n}, () => { const p = seed({}); p.age = Math.random() * p.life; return p; });
   const mode = particleMode(), B = 20;
-  const colors = Array.from({length: B}, (_, b) => mode === 'white' ? `rgba(255,255,255,${.55 + .45 * b / B})` : mode === 'dark' ? `rgba(10,20,35,${.6 + .4 * b / B})` : `rgb(${lerpStops(SPEED, (b + .5) / B).map(Math.round)})`);
-  const K = .25 + .9 * $('pspeed').value; // pixels per frame per knot
+  const colors = Array.from({length: B}, (_, b) => mode === 'white' ? `rgba(255,255,255,${.5 + .4 * b / B})` : mode === 'dark' ? `rgba(10,20,35,${.6 + .4 * b / B})` : `rgb(${lerpStops(NULL, (b + .5) / B).map(Math.round)})`);
+  const K = .08 + 1.1 * $('pspeed').value;   // pixels per frame per knot
   const frame = () => {
-    const keep = .82 + .155 * $('trail').value;
+    const keep = .85 + .13 * $('trail').value;
     ctx.globalCompositeOperation = 'destination-in';
     ctx.fillStyle = `rgba(0,0,0,${keep})`; ctx.fillRect(0, 0, size.x, size.y);
     ctx.globalCompositeOperation = 'source-over';
@@ -457,10 +523,10 @@ function animate(size) {
       const k = at(p.x, p.y);
       if (k < 0 || ++p.age > p.life) { seed(p); continue; }
       const nx = p.x + f[k] * K, ny = p.y - f[k + 1] * K;
-      const b = Math.max(0, Math.min(B - 1, Math.floor(tOf(OV.speed, f[k + 2]) * B) || 0));
+      const b = Math.max(0, Math.min(B - 1, Math.floor(f[k + 2] / 3 * B) || 0));
       paths[b].push(p.x, p.y, nx, ny); p.x = nx; p.y = ny;
     }
-    ctx.lineWidth = mode === 'speed' ? 1.5 : 1.2; ctx.lineCap = 'round';
+    ctx.lineWidth = mode === 'speed' ? 1.4 : .9; ctx.lineCap = 'round';
     for (let b = 0; b < B; b++) {
       const a = paths[b]; if (!a.length) continue;
       ctx.strokeStyle = colors[b]; ctx.beginPath();
@@ -479,10 +545,14 @@ function redraw() {
   animate(size);
   renderLegend();
 }
+let detailTimer = 0;
 map.on('zoomstart', () => { stopParticles(); dataCanvas.style.display = flowCanvas.style.display = 'none'; });
-map.on('moveend resize', redraw);
+map.on('moveend resize', () => {
+  redraw(); updateLand(); updateInshore();
+  clearTimeout(detailTimer);
+  detailTimer = setTimeout(() => { for (const k of ['sst', 'chl', 'anom']) if (grids[k]) loadDetail(k); }, 500);
+});
 for (const id of ['animate', 'pcolor', 'density', 'pspeed']) $(id).addEventListener('change', redraw);
-$('density').addEventListener('input', redraw);
 $('opacity').oninput = () => { dataCanvas.style.opacity = $('opacity').value; };
 
 function setOverlay(key) {
@@ -493,34 +563,284 @@ function setOverlay(key) {
 }
 document.querySelectorAll('[data-ov]').forEach(b => b.onclick = () => setOverlay(b.dataset.ov));
 
-/* ================= Readout (hover / tap) ================= */
+/* ================= Readout (follows the mouse) ================= */
 const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const compass = deg => COMPASS[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
-let pending = null;
-function readout(ll) {
-  const lines = [`<b>${Math.abs(ll.lat).toFixed(3)}°${ll.lat >= 0 ? 'N' : 'S'} ${Math.abs(ll.lng).toFixed(3)}°${ll.lng >= 0 ? 'E' : 'W'}</b>`];
-  const c = grids.currents;
-  if (c) {
-    const W = c.w(ll.lat, ll.lng), u = c.val(0, W), v = c.val(1, W);
-    if (u === u) { const dir = (Math.atan2(u, v) * 180 / Math.PI + 360) % 360; lines.push(`Current: <b>${(Math.hypot(u, v) * 1.944).toFixed(2)} kn</b> toward ${compass(dir)} (${dir.toFixed(0)}°)`); }
-  }
+const dm = (v, h) => { const a = Math.abs(v), d = Math.floor(a); return `${d}°${((a - d) * 60).toFixed(3)}′${h}`; };
+const fmtLat = v => dm(v, v >= 0 ? 'N' : 'S'), fmtLon = v => dm(v, v >= 0 ? 'E' : 'W');
+function conditions(ll) {
+  const out = [];
+  const u = val('currents', 0, ll.lat, ll.lng), v = val('currents', 1, ll.lat, ll.lng);
+  if (u === u) { const dir = (Math.atan2(u, v) * 180 / Math.PI + 360) % 360; out.push(['Offshore current', `${(Math.hypot(u, v) * 1.944).toFixed(2)} kn toward ${compass(dir)} (${dir.toFixed(0)}°)`]); }
   for (const k of ['sst', 'anom', 'ssh', 'chl']) {
-    const o = OV[k], g = grids[o.grid]; if (!g) continue;
-    const v = o.value(g, g.w(ll.lat, ll.lng));
-    if (v === v) lines.push(`${o.title}: <b>${o.fmt(v)} ${o.unit}</b>`);
+    const o = OV[k]; if (!grids[o.grid]) continue;
+    const x = o.value(ll.lat, ll.lng);
+    if (x === x) out.push([o.title, `${o.fmt(x)} ${o.unit}`]);
   }
-  $('readout').innerHTML = lines.join('<br>');
+  return out;
 }
+function readout(ll) {
+  $('readout').innerHTML = [`<b>${fmtLat(ll.lat)} ${fmtLon(ll.lng)}</b>`, ...conditions(ll).map(([k, v]) => `${k}: <b>${esc(v)}</b>`)].join('<br>');
+}
+let pending = null;
 map.on('mousemove', e => { pending = e.latlng; requestAnimationFrame(() => { if (pending) { readout(pending); pending = null; } }); });
 map.on('click', e => measuring ? addMeasurePoint(e.latlng) : spotInfo(e.latlng));
+
+/* ================= Tap anywhere: water temperature & conditions ================= */
+const EGMONT = L.latLng(27.60, -82.76);
+function bearing(a, b) {
+  const r = Math.PI / 180, y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r);
+  const x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r);
+  return (Math.atan2(y, x) / r + 360) % 360;
+}
+async function spotInfo(ll) {
+  readout(ll);
+  const pop = L.popup({maxWidth: 290}).setLatLng(ll).setContent('Loading…').openOn(map);
+  await Promise.allSettled([load('sst'), load('currents')]);
+  const t = toF(val('sst', 0, ll.lat, ll.lng));
+  const head = t === t
+    ? `<div style="font-size:26px;font-weight:800;line-height:1.1">${t.toFixed(1)}°F</div><div style="color:#666">water temperature · satellite, ${shortDate(grids.sst.time)}</div>`
+    : `<div style="font-weight:700">No satellite water temperature here</div><div style="color:#666">land, very shallow water, or a data gap</div>`;
+  const rows = conditions(ll).filter(r => r[0] !== 'Water temperature');
+  const nm = map.distance(EGMONT, ll) / 1852;
+  rows.push(['From Egmont Key', `${nm.toFixed(1)} nm (${(nm * 1.15078).toFixed(1)} mi) at ${bearing(EGMONT, ll).toFixed(0)}°`]);
+  rows.push(['Position', `${fmtLat(ll.lat)} ${fmtLon(ll.lng)}`]);
+  pop.setContent(`${head}<table style="margin-top:6px">${rows.map(r => `<tr><td style="color:#666">${r[0]}</td><td><b>${esc(r[1])}</b></td></tr>`).join('')}</table>
+    <a href="${gEarthURL(ll, Math.max(13, map.getZoom()))}" target="_blank" rel="noopener">Open this spot in Google Earth</a>`);
+}
+
+/* ================= Measure distances (like Google Earth's ruler) ================= */
+let measuring = false, mPts = [];
+const mLayer = L.layerGroup().addTo(map);
+function drawMeasure(cursor) {
+  mLayer.clearLayers();
+  const pts = cursor ? [...mPts, cursor] : mPts;
+  if (pts.length > 1) {
+    L.polyline(pts, {pane: 'top', color: '#000', weight: 5, opacity: .5, interactive: false}).addTo(mLayer);
+    L.polyline(pts, {pane: 'top', color: '#ffd54a', weight: 3, dashArray: '8 6', interactive: false}).addTo(mLayer);
+  }
+  let total = 0;
+  pts.forEach((p, i) => {
+    if (i) total += map.distance(pts[i - 1], p);
+    if (i < mPts.length) L.circleMarker(p, {pane: 'top', radius: 5, color: '#000', weight: 1.5, fillColor: '#ffd54a', fillOpacity: 1, interactive: false}).addTo(mLayer);
+    if (i) L.marker(p, {interactive: false, icon: L.divIcon({className: '', iconSize: null, iconAnchor: [-8, 12], html: `<div class="mLabel">${(total / 1852).toFixed(1)} nm</div>`})}).addTo(mLayer);
+  });
+  const nm = total / 1852;
+  const last = pts.length > 1 ? `Last leg ${(map.distance(pts[pts.length - 2], pts[pts.length - 1]) / 1852).toFixed(1)} nm at ${bearing(pts[pts.length - 2], pts[pts.length - 1]).toFixed(0)}°` : '';
+  $('mTotal').innerHTML = pts.length > 1 ? `<b>${nm.toFixed(2)} nm</b> · ${(nm * 1.15078).toFixed(2)} mi · ${(total / 1000).toFixed(2)} km<br><span>${last}</span>` : 'Tap the map to add points';
+}
+function addMeasurePoint(ll) { mPts.push(ll); drawMeasure(); }
+function setMeasuring(on) {
+  measuring = on;
+  $('mBtn').classList.toggle('on', on); $('mBox').hidden = !on;
+  map.getContainer().style.cursor = on ? 'crosshair' : '';
+  map.doubleClickZoom[on ? 'disable' : 'enable']();
+  if (on) { map.closePopup(); drawMeasure(); }
+}
+$('mBtn').onclick = () => setMeasuring(!measuring);
+$('mDone').onclick = () => { setMeasuring(false); drawMeasure(); };
+$('mClear').onclick = () => { mPts = []; drawMeasure(); };
+$('mUndo').onclick = () => { mPts.pop(); drawMeasure(); };
+map.on('mousemove', e => { if (measuring && mPts.length) drawMeasure(e.latlng); });
+
+/* ================= NOAA CO-OPS helpers ================= */
+const COOPS = 'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?time_zone=gmt&units=english&format=json&range=192';
+const MDAPI = 'https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=';
+const ms = t => Date.parse(t.replace(' ', 'T') + 'Z');
+const hm = t => new Date(t).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
+const beginDate = () => { const d = new Date(); d.setDate(d.getDate() - 1); return d.toLocaleDateString('en-CA').replaceAll('-', ''); };
+const dayStart = day => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + day); return d.getTime(); };
+function sunTimes(a, lat, lon) {   // sunrise/sunset (UTC ms) for the local day starting at a
+  const mid = new Date(a + 12 * 3600e3);
+  const N = Math.floor((mid - Date.UTC(mid.getUTCFullYear(), 0, 0)) / 864e5);
+  const r = Math.PI / 180, B = 2 * Math.PI * (N - 81) / 364;
+  const decl = 23.44 * Math.sin(2 * Math.PI * (284 + N) / 365) * r;
+  const eq = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+  const cosH = (Math.cos(90.833 * r) - Math.sin(lat * r) * Math.sin(decl)) / (Math.cos(lat * r) * Math.cos(decl));
+  const H = Math.acos(Math.max(-1, Math.min(1, cosH))) / r;
+  const noon = Date.UTC(mid.getUTCFullYear(), mid.getUTCMonth(), mid.getUTCDate()) + (720 - 4 * lon - eq) * 6e4;
+  return [noon - 4 * H * 6e4, noon + 4 * H * 6e4];
+}
+// Shared day chart used by tides and tidal currents
+function dayChart({title, sub, curve, events, day, lat, lng, yLabel, zeroLine, fmtEvent, nowText}) {
+  const a = dayStart(day), b = a + 864e5;
+  const pts = curve.filter(p => p[0] >= a - 36e5 && p[0] <= b + 36e5);
+  const W = 330, H = 170, padL = 30, padB = 20, padT = 22;
+  const vals = curve.map(p => p[1]);
+  let ymin = Math.floor(Math.min(...vals) - .2), ymax = Math.ceil(Math.max(...vals) + .2);
+  if (zeroLine) { const m = Math.max(Math.abs(ymin), Math.abs(ymax)); ymin = -m; ymax = m; }
+  const X = t => padL + (t - a) / 864e5 * (W - padL - 4), Y = v => padT + (ymax - v) / (ymax - ymin) * (H - padT - padB);
+  const [rise, set] = sunTimes(a, lat, lng);
+  const step = ymax - ymin > 6 ? 2 : 1;
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block;font:10px system-ui">`;
+  s += `<defs><linearGradient id="tw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f9fe0"/><stop offset="1" stop-color="#0b4f80"/></linearGradient></defs>`;
+  s += `<rect x="${padL}" y="${padT}" width="${W - padL - 4}" height="${H - padT - padB}" fill="#eaf4fb"/>`;
+  s += `<rect x="${X(a)}" y="${padT}" width="${Math.max(0, X(rise) - X(a))}" height="${H - padT - padB}" fill="#c9d6e3"/><rect x="${X(set)}" y="${padT}" width="${Math.max(0, X(b) - X(set))}" height="${H - padT - padB}" fill="#c9d6e3"/>`;
+  for (let v = ymin; v <= ymax; v += step) s += `<line x1="${padL}" x2="${W - 4}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v === 0 && zeroLine ? '#777' : '#fff'}"/><text x="${padL - 4}" y="${Y(v) + 3}" text-anchor="end" fill="#555">${v}</text>`;
+  for (let h = 0; h <= 24; h += 6) s += `<text x="${X(a + h * 36e5)}" y="${H - 6}" text-anchor="middle" fill="#555">${h % 24 === 0 ? '12a' : h === 12 ? '12p' : h > 12 ? (h - 12) + 'p' : h + 'a'}</text>`;
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(Math.min(b, Math.max(a, p[0]))).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
+  const base = zeroLine ? Y(0) : Y(ymin);
+  s += `<path d="${line}L${X(b)},${base}L${X(a)},${base}Z" fill="url(#tw)" opacity=".85"/><path d="${line}" fill="none" stroke="#0b3d63" stroke-width="1.6"/>`;
+  for (const e of events.filter(e => e[0] >= a && e[0] < b)) {
+    const x = X(e[0]), y = Y(e[1]), up = e[1] >= (zeroLine ? 0 : (ymin + ymax) / 2);
+    s += `<circle cx="${x}" cy="${y}" r="3" fill="#fff" stroke="#0b3d63"/><text x="${Math.min(W - 32, Math.max(padL + 26, x))}" y="${up ? Math.max(11, y - 7) : Math.min(H - padB - 3, y + 13)}" text-anchor="middle" fill="${up ? '#0b3d63' : '#fff'}" font-weight="700">${fmtEvent(e)}</text>`;
+  }
+  const now = Date.now();
+  let nt = '';
+  if (now >= a && now < b) {
+    const i = curve.findIndex(p => p[0] >= now);
+    if (i > 0) {
+      const [t1, v1] = curve[i - 1], [t2, v2] = curve[i], v = v1 + (v2 - v1) * (now - t1) / (t2 - t1);
+      s += `<line x1="${X(now)}" x2="${X(now)}" y1="${padT}" y2="${H - padB}" stroke="#e8452c" stroke-width="1.5"/><circle cx="${X(now)}" cy="${Y(v)}" r="4" fill="#e8452c"/>`;
+      nt = nowText(v, v2 - v1);
+    }
+  }
+  s += '</svg>';
+  const label = new Date(a).toLocaleDateString('en-US', {weekday: 'long', month: 'short', day: 'numeric'});
+  return `<div style="width:${W}px"><b>${esc(title)}</b><div style="display:flex;align-items:center;justify-content:space-between;margin:4px 0">
+    <button class="tday" data-d="${day - 1}" ${day <= 0 ? 'disabled' : ''}>◀</button><span>${label}</span><button class="tday" data-d="${day + 1}" ${day >= 6 ? 'disabled' : ''}>▶</button></div>
+    ${s}<div style="display:flex;justify-content:space-between;color:#555;margin-top:3px;gap:8px"><span>${nt || '&nbsp;'}</span><span style="white-space:nowrap">☀ ${hm(rise)} – ${hm(set)}</span></div>
+    <div style="color:#777;font-size:11px">${sub}</div></div>`;
+}
+function bindDays(m, render) {
+  const el = m.getPopup().getElement();
+  el && el.querySelectorAll('.tday').forEach(btn => btn.onclick = ev => { L.DomEvent.stop(ev); render(+btn.dataset.d); });
+}
+
+/* ================= Tide charts ================= */
+const tideLayer = L.layerGroup(), tideCache = {};
+let tidesLoaded = false;
+async function tideData(s) {
+  if (tideCache[s.id]) return tideCache[s.id];
+  const q = `${COOPS}&datum=MLLW&product=predictions&begin_date=${beginDate()}&station=${s.id}`;
+  const [c, h] = await Promise.all([fetch(q + '&interval=15').then(r => r.json()), fetch(q + '&interval=hilo').then(r => r.json())]);
+  if (!c.predictions) throw Error(c.error?.message || 'no predictions for this station');
+  return tideCache[s.id] = {curve: c.predictions.map(p => [ms(p.t), +p.v]), events: (h.predictions || []).map(p => [ms(p.t), +p.v, p.type])};
+}
+async function showTide(m, s, day) {
+  try {
+    const d = await tideData(s);
+    m.setPopupContent(dayChart({title: s.name, sub: `Tide height, feet above MLLW · NOAA predictions · station ${esc(s.id)}`, curve: d.curve, events: d.events, day, lat: s.lat, lng: s.lng,
+      fmtEvent: e => `${e[1].toFixed(1)}' ${hm(e[0])}`, nowText: (v, dv) => `Now: <b>${v.toFixed(1)} ft</b>, ${dv > 0 ? 'rising ↑' : 'falling ↓'}`}));
+    bindDays(m, d2 => showTide(m, s, d2));
+  } catch (e) { m.setPopupContent(`<b>${esc(s.name)}</b><br>NOAA tide feed unavailable: ${esc(e.message)}`); }
+}
+async function loadTides() {
+  status('tides', 'loading…');
+  try {
+    const r = await (await fetch(MDAPI + 'tidepredictions')).json();
+    let n = 0;
+    for (const s of r.stations || []) {
+      s.lat = +s.lat; s.lng = +s.lng;
+      if (!(s.lat >= R.S && s.lat <= R.N && s.lng >= R.W && s.lng <= R.E)) continue;
+      const m = L.circleMarker([s.lat, s.lng], {pane: 'top', radius: 6, color: '#fff', weight: 2, fillColor: '#1d8fd8', fillOpacity: 1}).bindTooltip('Tides: ' + s.name);
+      m.bindPopup('Loading NOAA tide chart…', {maxWidth: 360, minWidth: 330});
+      m.on('popupopen', () => showTide(m, s, 0));
+      tideLayer.addLayer(m); n++;
+    }
+    status('tides', `${n} stations`, 'ok');
+  } catch (e) { tidesLoaded = false; status('tides', 'unavailable', 'bad'); }
+}
+$('tides').onchange = e => {
+  if (e.target.checked) { tideLayer.addTo(map); if (!tidesLoaded) { tidesLoaded = true; loadTides(); } }
+  else map.removeLayer(tideLayer);
+};
+
+/* ================= Inshore tidal currents (NOAA current prediction stations) ================= */
+const INSHORE_ZOOM = 9;
+const tcLayer = L.layerGroup().addTo(map), tcCache = {}, tcMarkers = {};
+let tcStations = null, tcQueue = [], tcBusy = 0;
+async function tcStationList() {
+  if (tcStations) return tcStations;
+  status('inshore', 'loading…');
+  const r = await (await fetch(MDAPI + 'currentpredictions')).json();
+  const seen = new Set();
+  tcStations = (r.stations || []).filter(s => {
+    s.lat = +s.lat; s.lng = +s.lng;
+    if (seen.has(s.id) || !(s.lat >= R.S && s.lat <= R.N && s.lng >= R.W && s.lng <= R.E)) return false;
+    seen.add(s.id); return true;
+  });
+  status('inshore', `${tcStations.length} stations · zoom in`, 'ok');
+  return tcStations;
+}
+async function tcData(s) {
+  if (tcCache[s.id]) return tcCache[s.id];
+  const r = await (await fetch(`${COOPS}&product=currents_predictions&interval=MAX_SLACK&begin_date=${beginDate()}&station=${encodeURIComponent(s.id)}${s.currbin ? '&bin=' + s.currbin : ''}`)).json();
+  const cp = r.current_predictions?.cp;
+  if (!cp || !cp.length) throw Error(r.error?.message || 'no predictions');
+  let fd = null, ed = null;
+  const ev = cp.map(p => {
+    const t = (p.Type || '').toLowerCase(), v = Math.abs(+p.Velocity_Major || 0);
+    if (p.meanFloodDir != null) fd = +p.meanFloodDir; if (p.meanEbbDir != null) ed = +p.meanEbbDir;
+    return [ms(p.Time), t === 'ebb' ? -v : t === 'flood' ? v : 0, t];
+  }).sort((x, y) => x[0] - y[0]);
+  // smooth curve between max/slack events
+  const curve = [];
+  for (let i = 1; i < ev.length; i++) {
+    const [t1, v1] = ev[i - 1], [t2, v2] = ev[i];
+    for (let t = t1; t < t2; t += 6e5) { const f = (t - t1) / (t2 - t1); curve.push([t, v1 + (v2 - v1) * (1 - Math.cos(Math.PI * f)) / 2]); }
+  }
+  if (ev.length) curve.push([ev[ev.length - 1][0], ev[ev.length - 1][1]]);
+  return tcCache[s.id] = {ev, curve, fd, ed};
+}
+function tcNow(d) {
+  const now = Date.now(), i = d.curve.findIndex(p => p[0] >= now);
+  if (i <= 0) return null;
+  const [t1, v1] = d.curve[i - 1], [t2, v2] = d.curve[i];
+  return {v: v1 + (v2 - v1) * (now - t1) / (t2 - t1), rising: Math.abs(v2) > Math.abs(v1)};
+}
+function tcIcon(s, d) {
+  const n = d && tcNow(d);
+  if (!n) return L.divIcon({className: '', iconSize: [14, 14], html: '<div style="width:12px;height:12px;border-radius:50%;background:#ffcf4f;border:2px solid #000"></div>'});
+  const spd = Math.abs(n.v), dir = n.v >= 0 ? d.fd : d.ed;
+  const c = `rgb(${lerpStops(NULL, spd / 3).map(Math.round)})`, len = 18 + Math.min(3, spd) * 8;
+  const arrow = dir == null ? '' : `<svg width="40" height="40" viewBox="-20 -20 40 40" style="transform:rotate(${dir}deg)"><line x1="0" y1="${len / 2}" x2="0" y2="${-len / 2 + 6}" stroke="#000" stroke-width="6" stroke-linecap="round"/><line x1="0" y1="${len / 2}" x2="0" y2="${-len / 2 + 6}" stroke="${c}" stroke-width="3.5" stroke-linecap="round"/><path d="M0,${-len / 2 - 3} L-7,${-len / 2 + 8} L7,${-len / 2 + 8}Z" fill="${c}" stroke="#000" stroke-width="1.2"/></svg>`;
+  return L.divIcon({className: '', iconSize: [40, 54], iconAnchor: [20, 20], html: `<div class="tc">${arrow || '<div style="width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #000;margin:14px"></div>'}<span>${spd < .1 ? 'slack' : spd.toFixed(1) + ' kn'}</span></div>`});
+}
+async function showTC(m, s, day) {
+  try {
+    const d = await tcData(s);
+    m.setPopupContent(dayChart({title: s.name, sub: `Tidal current, knots · flood toward ${d.fd ?? '?'}° (above zero), ebb toward ${d.ed ?? '?'}° (below) · NOAA predictions, station ${esc(s.id)}`,
+      curve: d.curve, events: d.ev.filter(e => e[2] !== 'slack'), day, lat: s.lat, lng: s.lng, zeroLine: true,
+      fmtEvent: e => `${Math.abs(e[1]).toFixed(1)} ${hm(e[0])}`,
+      nowText: v => Math.abs(v) < .1 ? 'Now: <b>slack</b>' : `Now: <b>${Math.abs(v).toFixed(1)} kn ${v > 0 ? 'flood' : 'ebb'}</b> toward ${compass(v > 0 ? d.fd : d.ed)}`}));
+    bindDays(m, d2 => showTC(m, s, d2));
+  } catch (e) { m.setPopupContent(`<b>${esc(s.name)}</b><br>NOAA current predictions unavailable: ${esc(e.message)}`); }
+}
+function pumpTC() {
+  while (tcBusy < 4 && tcQueue.length) {
+    const s = tcQueue.shift(); tcBusy++;
+    tcData(s).then(d => tcMarkers[s.id]?.setIcon(tcIcon(s, d)), () => {}).finally(() => { tcBusy--; pumpTC(); });
+  }
+}
+async function updateInshore() {
+  renderLegend();
+  if (!$('inshore').checked || map.getZoom() < INSHORE_ZOOM) { tcLayer.clearLayers(); for (const k in tcMarkers) delete tcMarkers[k]; tcQueue = []; return; }
+  let list;
+  try { list = await tcStationList(); } catch (e) { status('inshore', 'unavailable', 'bad'); tcStations = null; return; }
+  const b = map.getBounds().pad(.1);
+  const want = new Set(list.filter(s => b.contains([s.lat, s.lng])).slice(0, 80).map(s => s.id));
+  for (const id in tcMarkers) if (!want.has(id)) { tcLayer.removeLayer(tcMarkers[id]); delete tcMarkers[id]; }
+  for (const s of list) {
+    if (!want.has(s.id) || tcMarkers[s.id]) continue;
+    const m = L.marker([s.lat, s.lng], {pane: 'top', icon: tcIcon(s, tcCache[s.id])}).bindTooltip('Current: ' + s.name);
+    m.bindPopup('Loading NOAA current predictions…', {maxWidth: 360, minWidth: 330});
+    m.on('popupopen', () => showTC(m, s, 0));
+    tcMarkers[s.id] = m; tcLayer.addLayer(m);
+    if (!tcCache[s.id]) tcQueue.push(s);
+  }
+  status('inshore', `${want.size} stations in view`, 'ok');
+  pumpTC();
+}
+$('inshore').onchange = updateInshore;
+setInterval(() => { for (const [id, m] of Object.entries(tcMarkers)) if (tcCache[id]) m.setIcon(tcIcon(null, tcCache[id])); }, 5 * 60e3);
 
 /* ================= NOAA buoys (NDBC via NOAA CoastWatch ERDDAP) ================= */
 const BUOY_NAMES = {'42036': 'West Tampa', '42099': 'Offshore St. Petersburg', '42003': 'East Gulf', '42001': 'Mid Gulf', '42097': 'Pulley Ridge', '42098': 'Egmont Channel Entrance', '42013': 'WFS Central (C10)', '42022': 'WFS North Central (C12)', '42023': 'WFS South (C13)'};
 const buoyLayer = L.layerGroup();
 function buoyURL(names) {
-  const v = names.split(',');
   const cons = ['time>=now-1day', `latitude>=${R.S}`, `latitude<=${R.N}`, `longitude>=${R.W}`, `longitude<=${R.E}`];
-  return `${PFEG}/tabledap/cwwcNDBCMet.json?` + [v.join(','), ...cons].map(encodeURIComponent).join('&');
+  return `${PFEG}/tabledap/cwwcNDBCMet.json?` + [names, ...cons].map(encodeURIComponent).join('&');
 }
 async function loadBuoys() {
   status('buoys', 'loading…');
@@ -545,10 +865,9 @@ async function loadBuoys() {
     if (!isFinite(s.lat) || !isFinite(s.lon)) continue;
     const wt = s.WTMP != null ? toF(s.WTMP) : null;
     const color = wt != null ? `rgb(${lerpStops(TURBO, (wt - 60) / 28).map(Math.round)})` : '#9fb4c6';
-    const html = `<div class="buoy" style="border-color:${color}">${wt != null ? wt.toFixed(1) + '°' : s.id}</div>`;
-    const m = L.marker([s.lat, s.lon], {icon: L.divIcon({className: '', html, iconSize: null, iconAnchor: [22, 10]})});
+    const m = L.marker([s.lat, s.lon], {pane: 'top', icon: L.divIcon({className: '', iconSize: null, iconAnchor: [22, 10], html: `<div class="buoy" style="border-color:${color}">${wt != null ? wt.toFixed(1) + '°' : esc(s.id)}</div>`})});
+    const when = k => s.t[k] ? new Date(s.t[k]).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : '';
     const rows = [];
-    const when = k => s.t[k] ? new Date(s.t[k]).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York'}) : '';
     if (wt != null) rows.push(['Water temp', `${wt.toFixed(1)} °F`, when('WTMP')]);
     if (s.ATMP != null) rows.push(['Air temp', `${toF(s.ATMP).toFixed(1)} °F`, '']);
     if (s.WSPD != null) rows.push(['Wind', `${s.WD != null ? compass(s.WD) + ' ' : ''}${(s.WSPD * 1.944).toFixed(0)} kn${s.GST != null ? ', gusts ' + (s.GST * 1.944).toFixed(0) : ''}`, when('WSPD')]);
@@ -567,191 +886,11 @@ $('buoys').onchange = e => {
   else map.removeLayer(buoyLayer);
 };
 
-/* ================= NOAA tide stations with tide charts ================= */
-const tideLayer = L.layerGroup();
-const ymd = () => new Date().toLocaleDateString('en-CA').replaceAll('-', '');
-const COOPS = 'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?datum=MLLW&time_zone=gmt&units=english&format=json&range=192&product=predictions';
-const tideCache = {};
-let tidesLoaded = false;
-// sunrise/sunset in UTC ms for the local day starting at dayStart (good to a few minutes)
-function sunTimes(dayStart, lat, lon) {
-  const mid = new Date(dayStart + 12 * 3600e3);
-  const N = Math.floor((mid - Date.UTC(mid.getUTCFullYear(), 0, 0)) / 864e5);
-  const r = Math.PI / 180, B = 2 * Math.PI * (N - 81) / 364;
-  const decl = 23.44 * Math.sin(2 * Math.PI * (284 + N) / 365) * r;
-  const eq = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
-  const cosH = (Math.cos(90.833 * r) - Math.sin(lat * r) * Math.sin(decl)) / (Math.cos(lat * r) * Math.cos(decl));
-  const H = Math.acos(Math.max(-1, Math.min(1, cosH))) / r;
-  const noon = Date.UTC(mid.getUTCFullYear(), mid.getUTCMonth(), mid.getUTCDate()) + (720 - 4 * lon - eq) * 6e4;
-  return [noon - 4 * H * 6e4, noon + 4 * H * 6e4];
-}
-const ms = t => Date.parse(t.replace(' ', 'T') + 'Z');
-const hm = t => new Date(t).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
-function tideChart(s, data, day) {
-  const d0 = new Date(); d0.setHours(0, 0, 0, 0); d0.setDate(d0.getDate() + day);
-  const a = d0.getTime(), b = a + 864e5;
-  const pts = data.curve.filter(p => p[0] >= a - 36e5 && p[0] <= b + 36e5);
-  const lows = data.hilo.filter(p => p[0] >= a && p[0] < b);
-  const W = 330, H = 170, padL = 30, padB = 20, padT = 22;
-  const ymin = Math.floor(data.min - .2), ymax = Math.ceil(data.max + .2);
-  const X = t => padL + (t - a) / 864e5 * (W - padL - 4), Y = v => padT + (ymax - v) / (ymax - ymin) * (H - padT - padB);
-  const [rise, set] = sunTimes(a, s.lat, s.lng);
-  let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block;font:10px system-ui">`;
-  svg += `<defs><linearGradient id="tw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f9fe0"/><stop offset="1" stop-color="#0b4f80"/></linearGradient></defs>`;
-  svg += `<rect x="${padL}" y="${padT}" width="${W - padL - 4}" height="${H - padT - padB}" fill="#eaf4fb"/>`;
-  svg += `<rect x="${X(a)}" y="${padT}" width="${Math.max(0, X(rise) - X(a))}" height="${H - padT - padB}" fill="#c9d6e3"/>`;
-  svg += `<rect x="${X(set)}" y="${padT}" width="${Math.max(0, X(b) - X(set))}" height="${H - padT - padB}" fill="#c9d6e3"/>`;
-  for (let v = ymin; v <= ymax; v++) svg += `<line x1="${padL}" x2="${W - 4}" y1="${Y(v)}" y2="${Y(v)}" stroke="#fff"/><text x="${padL - 4}" y="${Y(v) + 3}" text-anchor="end" fill="#555">${v}</text>`;
-  for (let h = 0; h <= 24; h += 6) svg += `<text x="${X(a + h * 36e5)}" y="${H - 6}" text-anchor="middle" fill="#555">${h === 0 || h === 24 ? '12a' : h === 12 ? '12p' : h > 12 ? (h - 12) + 'p' : h + 'a'}</text>`;
-  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(Math.min(b, Math.max(a, p[0]))).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
-  svg += `<path d="${line}L${X(b)},${Y(ymin)}L${X(a)},${Y(ymin)}Z" fill="url(#tw)" opacity=".85"/><path d="${line}" fill="none" stroke="#0b3d63" stroke-width="1.6"/>`;
-  for (const [t, v, type] of lows) {
-    const x = X(t), y = Y(v), up = type === 'H';
-    svg += `<circle cx="${x}" cy="${y}" r="3" fill="#fff" stroke="#0b3d63"/><text x="${Math.min(W - 30, Math.max(padL + 24, x))}" y="${up ? y - 7 : Math.min(H - padB - 3, y + 13)}" text-anchor="middle" fill="${up ? '#0b3d63' : '#fff'}" font-weight="700">${v.toFixed(1)}' ${hm(t)}</text>`;
-  }
-  const now = Date.now();
-  let nowTxt = '';
-  if (now >= a && now < b) {
-    const i = data.curve.findIndex(p => p[0] >= now);
-    if (i > 0) {
-      const [t1, v1] = data.curve[i - 1], [t2, v2] = data.curve[i], v = v1 + (v2 - v1) * (now - t1) / (t2 - t1);
-      svg += `<line x1="${X(now)}" x2="${X(now)}" y1="${padT}" y2="${H - padB}" stroke="#e8452c" stroke-width="1.5"/><circle cx="${X(now)}" cy="${Y(v)}" r="4" fill="#e8452c"/>`;
-      nowTxt = `Now: <b>${v.toFixed(1)} ft</b> and ${v2 > v1 ? 'rising ↑' : 'falling ↓'}`;
-    }
-  }
-  svg += '</svg>';
-  const label = d0.toLocaleDateString('en-US', {weekday: 'long', month: 'short', day: 'numeric'});
-  return `<div style="width:${W}px"><b>${esc(s.name)}</b><div style="display:flex;align-items:center;justify-content:space-between;margin:4px 0">
-    <button class="tday" data-d="${day - 1}" ${day <= 0 ? 'disabled' : ''}>◀</button><span>${label}</span><button class="tday" data-d="${day + 1}" ${day >= 6 ? 'disabled' : ''}>▶</button></div>
-    ${svg}<div style="display:flex;justify-content:space-between;color:#555;margin-top:3px"><span>${nowTxt || '&nbsp;'}</span><span>☀ ${hm(rise)} – ${hm(set)}</span></div>
-    <div style="color:#777;font-size:11px">Feet above MLLW · NOAA tide predictions · station ${esc(s.id)}</div></div>`;
-}
-async function tideData(s) {
-  if (tideCache[s.id]) return tideCache[s.id];
-  const d0 = new Date(); d0.setDate(d0.getDate() - 1);
-  const begin = d0.toLocaleDateString('en-CA').replaceAll('-', '');
-  const [c, h] = await Promise.all([
-    fetch(`${COOPS}&begin_date=${begin}&station=${s.id}&interval=15`).then(r => r.json()),
-    fetch(`${COOPS}&begin_date=${begin}&station=${s.id}&interval=hilo`).then(r => r.json())]);
-  if (!c.predictions) throw Error(c.error?.message || 'no predictions for this station');
-  const curve = c.predictions.map(p => [ms(p.t), +p.v]);
-  const hilo = (h.predictions || []).map(p => [ms(p.t), +p.v, p.type]);
-  const vals = curve.map(p => p[1]);
-  return tideCache[s.id] = {curve, hilo, min: Math.min(...vals), max: Math.max(...vals)};
-}
-async function showTide(m, s, day) {
-  try {
-    m.setPopupContent(tideChart(s, await tideData(s), day));
-    const el = m.getPopup().getElement();
-    el && el.querySelectorAll('.tday').forEach(btn => btn.onclick = ev => { L.DomEvent.stop(ev); showTide(m, s, +btn.dataset.d); });
-  } catch (e) { m.setPopupContent(`<b>${esc(s.name)}</b><br>NOAA tide feed unavailable: ${esc(e.message)}`); }
-}
-async function loadTides() {
-  status('tides', 'loading…');
-  try {
-    const r = await (await fetch('https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=tidepredictions')).json();
-    let n = 0;
-    for (const s of r.stations || []) {
-      s.lat = +s.lat; s.lng = +s.lng;
-      if (!(s.lat >= R.S && s.lat <= R.N && s.lng >= R.W && s.lng <= R.E)) continue;
-      const m = L.circleMarker([s.lat, s.lng], {pane: 'top', radius: 6, color: '#fff', weight: 2, fillColor: '#1d8fd8', fillOpacity: 1}).bindTooltip('Tides: ' + s.name);
-      m.bindPopup('Loading NOAA tide chart…', {maxWidth: 360, minWidth: 330});
-      m.on('popupopen', () => showTide(m, s, 0));
-      tideLayer.addLayer(m); n++;
-    }
-    status('tides', `${n} stations`, 'ok');
-  } catch (e) { tidesLoaded = false; status('tides', 'unavailable', 'bad'); }
-}
-$('tides').onchange = e => {
-  if (e.target.checked) { tideLayer.addTo(map); if (!tidesLoaded) { tidesLoaded = true; loadTides(); } }
-  else map.removeLayer(tideLayer);
-};
-
-/* ================= Tap anywhere: water temperature & conditions ================= */
-const EGMONT = L.latLng(27.60, -82.76);
-async function spotInfo(ll) {
-  readout(ll);
-  const pop = L.popup({maxWidth: 280}).setLatLng(ll).setContent('Loading…').openOn(map);
-  await Promise.allSettled([load('sst'), load('currents')]);
-  const rows = [];
-  const sst = grids.sst, c = grids.currents;
-  const t = sst ? toF(sst.val(0, sst.w(ll.lat, ll.lng))) : NaN;
-  let head = t === t ? `<div style="font-size:26px;font-weight:800;line-height:1.1">${t.toFixed(1)}°F</div><div style="color:#666">water temperature · ${shortDate(sst.time)}</div>`
-                     : `<div style="font-weight:700">No satellite water temperature here</div><div style="color:#666">land, clouds-free data gap, or outside the map area</div>`;
-  if (c) {
-    const W = c.w(ll.lat, ll.lng), u = c.val(0, W), v = c.val(1, W);
-    if (u === u) { const dir = (Math.atan2(u, v) * 180 / Math.PI + 360) % 360; rows.push(['Current', `${(Math.hypot(u, v) * 1.944).toFixed(2)} kn toward ${compass(dir)}`]); }
-  }
-  for (const k of ['anom', 'ssh', 'chl']) {
-    const o = OV[k], g = grids[o.grid]; if (!g) continue;
-    const v = o.value(g, g.w(ll.lat, ll.lng)); if (v === v) rows.push([o.title, `${o.fmt(v)} ${o.unit}`]);
-  }
-  const nm = map.distance(EGMONT, ll) / 1852, brg = bearing(EGMONT, ll);
-  rows.push(['From Egmont Key', `${nm.toFixed(1)} nm (${(nm * 1.15078).toFixed(1)} mi) at ${brg.toFixed(0)}°`]);
-  rows.push(['Position', `${fmtLat(ll.lat)} ${fmtLon(ll.lng)}`]);
-  pop.setContent(`${head}<table style="margin-top:6px">${rows.map(r => `<tr><td style="color:#666">${r[0]}</td><td><b>${esc(r[1])}</b></td></tr>`).join('')}</table>`);
-}
-const dm = (v, h) => { const a = Math.abs(v), d = Math.floor(a); return `${d}°${((a - d) * 60).toFixed(3)}′${h}`; };
-const fmtLat = v => dm(v, v >= 0 ? 'N' : 'S'), fmtLon = v => dm(v, v >= 0 ? 'E' : 'W');
-function bearing(a, b) {
-  const r = Math.PI / 180, y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r);
-  const x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r);
-  return (Math.atan2(y, x) / r + 360) % 360;
-}
-
-/* ================= Measure distances (like Google Earth's ruler) ================= */
-let measuring = false, mPts = [];
-const mLayer = L.layerGroup().addTo(map);
-const MeasureCtl = L.Control.extend({
-  options: {position: 'topleft'},
-  onAdd() {
-    const d = L.DomUtil.create('div', 'measure');
-    d.innerHTML = `<button id="mBtn">Measure</button><div id="mBox" hidden><div id="mTotal">Tap the map to start</div><button id="mUndo">Undo</button> <button id="mClear">Clear</button> <button id="mDone">Done</button></div>`;
-    L.DomEvent.disableClickPropagation(d);
-    return d;
-  }
-});
-new MeasureCtl().addTo(map);
-function drawMeasure(cursor) {
-  mLayer.clearLayers();
-  const pts = cursor ? [...mPts, cursor] : mPts;
-  if (pts.length > 1) {
-    L.polyline(pts, {pane: 'top', color: '#000', weight: 5, opacity: .5, interactive: false}).addTo(mLayer);
-    L.polyline(pts, {pane: 'top', color: '#ffd54a', weight: 3, dashArray: '8 6', interactive: false}).addTo(mLayer);
-  }
-  let total = 0;
-  pts.forEach((p, i) => {
-    if (i) total += map.distance(pts[i - 1], p);
-    if (i < mPts.length) L.circleMarker(p, {pane: 'top', radius: 5, color: '#000', weight: 1.5, fillColor: '#ffd54a', fillOpacity: 1, interactive: false}).addTo(mLayer);
-    if (i) {
-      const nm = total / 1852;
-      L.marker(p, {interactive: false, icon: L.divIcon({className: '', iconSize: null, iconAnchor: [-8, 12], html: `<div class="mLabel">${nm.toFixed(1)} nm</div>`})}).addTo(mLayer);
-    }
-  });
-  const nm = total / 1852;
-  const last = pts.length > 1 ? `Last leg ${(map.distance(pts[pts.length - 2], pts[pts.length - 1]) / 1852).toFixed(1)} nm at ${bearing(pts[pts.length - 2], pts[pts.length - 1]).toFixed(0)}°` : '';
-  $('mTotal').innerHTML = pts.length > 1 ? `<b>${nm.toFixed(2)} nm</b> · ${(nm * 1.15078).toFixed(2)} mi · ${(total / 1000).toFixed(2)} km<br><span>${last}</span>` : 'Tap the map to add points';
-}
-function addMeasurePoint(ll) { mPts.push(ll); drawMeasure(); }
-function setMeasuring(on) {
-  measuring = on;
-  $('mBtn').hidden = on; $('mBox').hidden = !on;
-  map.getContainer().style.cursor = on ? 'crosshair' : '';
-  map.doubleClickZoom[on ? 'disable' : 'enable']();
-  if (on) { map.closePopup(); drawMeasure(); }
-}
-$('mBtn').onclick = () => setMeasuring(true);
-$('mDone').onclick = () => { setMeasuring(false); drawMeasure(); };
-$('mClear').onclick = () => { mPts = []; drawMeasure(); };
-$('mUndo').onclick = () => { mPts.pop(); drawMeasure(); };
-map.on('mousemove', e => { if (measuring && mPts.length) drawMeasure(e.latlng); });
-
-/* ================= Mobile panel ================= */
+/* ================= Mobile panel & start ================= */
 $('togglePanel').onclick = () => { $('panel').classList.toggle('open'); $('togglePanel').textContent = $('panel').classList.contains('open') ? 'Close' : 'Layers'; };
-
-/* ================= Start ================= */
+setBase('earth');
 setOverlay('speed');
-load('currents').then(redraw, () => {});
+updateGE();
 setTimeout(() => load('sst').then(() => {}, () => {}), 400);   // so hover shows water temp right away
 $('buoys').onchange({target: $('buoys')});
 $('tides').onchange({target: $('tides')});

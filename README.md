@@ -14,6 +14,8 @@ A live ocean map covering the whole Gulf of Mexico, the Florida Straits, the Key
   - chlorophyll (NOAA VIIRS, gap-filled)
 - **Inshore tidal currents.** NOAA current prediction stations in Tampa Bay, the passes and the channels, shown as live arrows when you zoom in. Tap one for a 7-day flood/ebb chart.
 - **Base maps.** Earth (dark, Nullschool-style), high-resolution satellite for flats and oyster bars, NOAA chart, and bottom relief, plus a link that opens the same spot in Google Earth.
+- **Depths.** Depth contours, soundings, seabed and obstructions from NOAA electronic navigational charts, in feet, fathoms or meters.
+- **Weather radar.** A live NEXRAD radar mosaic, looped over the last 50 minutes.
 - **NOAA buoys.** NDBC stations, delivered through NOAA CoastWatch ERDDAP, showing latest water temp, wind, waves and pressure.
 - **Tide charts.** Tap a blue dot to see a NOAA tide curve with highs, lows, a now marker and daylight shading, for 7 days.
 - **Tap anywhere** for water temperature, current, sea height, chlorophyll, position, and distance and bearing from Egmont Key.

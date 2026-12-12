@@ -23,6 +23,14 @@ A live ocean map covering the whole Gulf of Mexico, the Florida Straits, the Key
 - **Wind tab.** The live Windy.com map, centered on Tampa Bay.
 - **Forecasts tab.** Windfinder spot forecasts and NWS marine point forecasts.
 
+## History and time-lapse
+Pick any date with the timeline bar, or press Play to step through days, weeks, months or years.
+- Currents: satellite altimetry, Oct 1992 to today (NOAA CoastWatch, CMEMS/DUACS via NOAA AOML, Aviso)
+- Water temperature: NOAA OISST from Sep 1981, plus NASA/JPL MUR (1 km) from June 2002
+- Temperature anomaly: OISST from 1981, MUR from 2002
+- Sea height: 1993 to today
+- Chlorophyll: 2018 to today
+
 ## How it stays up to date
 Everything loads straight from NOAA when the page opens, so it always shows the newest day NOAA has published. There's no server to maintain.
 

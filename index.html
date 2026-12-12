@@ -60,6 +60,12 @@ select{width:100%;background:#11263a;color:var(--ink);border:1px solid var(--lin
 .tday{border:1px solid #bbb;background:#f4f7fa;border-radius:4px;padding:2px 9px;cursor:pointer}
 .tday:disabled{opacity:.35}
 #windy iframe{border:0;width:100%;height:100%}
+#timebar{position:absolute;z-index:1000;left:50%;transform:translateX(-50%);bottom:24px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 8px;max-width:calc(100% - 20px)}
+#timebar button,#timebar select,#timebar input{background:#11263a;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font:600 13px system-ui;width:auto;color-scheme:dark}
+#timebar button.on{background:var(--accent);color:#04121d;border-color:var(--accent)}
+#tLabel{font:700 14px system-ui;min-width:120px;text-align:center;padding:0 4px}
+@media (min-width:701px){#corner{bottom:24px}}
+@media (max-width:1100px){#timebar{left:auto;right:10px;transform:none;bottom:24px;max-width:min(560px,calc(100% - 20px))}#corner{bottom:120px}}
 #links{overflow:auto;padding:20px}
 #links .wrap{max-width:760px;margin:0 auto}
 #links h2{margin:0 0 4px}
@@ -77,7 +83,10 @@ select{width:100%;background:#11263a;color:var(--ink);border:1px solid var(--lin
  #togglePanel{display:block}
  #legend{width:200px}
  #readout{font-size:12px}
- #corner{bottom:20px}
+ #corner{bottom:138px}
+ #timebar{left:8px;right:8px;bottom:16px;max-width:none;gap:4px;padding:5px}
+ #timebar button,#timebar select,#timebar input{padding:5px 7px;font-size:12px}
+ #tLabel{min-width:0;font-size:13px}
  .ctl button,.ctl a{padding:6px 8px;font-size:12px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -94,6 +103,16 @@ select{width:100%;background:#11263a;color:var(--ink);border:1px solid var(--lin
 <section id="ocean" class="view on">
  <div id="map"></div>
  <div id="corner"><div id="legend" hidden></div><div id="readout">Tap anywhere on the water for its temperature.</div></div>
+ <div id="timebar">
+  <button id="tLive" class="on">Live</button>
+  <input type="date" id="tDate" min="1981-09-01">
+  <button id="tPrev" title="Back one step">◀</button>
+  <select id="tStep"><option value="day">Day</option><option value="week">Week</option><option value="month" selected>Month</option><option value="year">Year</option></select>
+  <button id="tNext" title="Forward one step">▶</button>
+  <button id="tPlay">Play</button>
+  <select id="tSpeed" title="Time-lapse speed"><option value="1600">Slow</option><option value="800" selected>Normal</option><option value="350">Fast</option></select>
+  <span id="tLabel">Live · today</span>
+ </div>
  <button id="togglePanel">Layers</button>
  <div id="panel">
   <h2>Color the water by</h2>
@@ -332,8 +351,9 @@ function nowISO() { const d = new Date(); d.setUTCMinutes(0, 0, 0); d.setUTCHour
 const strideFor = (box, res, rows = MAX_ROWS) => Math.max(1, Math.ceil(Math.sqrt((box.N - box.S) * (box.E - box.W) / (res * res) / rows)));
 function gridURL(src, box, stride) {
   const la = src.asc ? `[(${box.S}):${stride}:(${box.N})]` : `[(${box.N}):${stride}:(${box.S})]`;
-  const lo = `[(${box.W}):${stride}:(${box.E})]`;
-  const t = src.time === 'now' ? `[(${nowISO()})]` : '[(last)]';
+  const off = src.lon360 ? 360 : 0;
+  const lo = `[(${box.W + off}):${stride}:(${box.E + off})]`;
+  const t = src.time === 'now' ? `[(${nowISO()})]` : src.time ? `[(${src.time}T12:00:00Z)]` : '[(last)]';
   const q = src.vars.map(v => `${v}${t}${src.alt ? '[0]' : ''}${la}${lo}`).join(',');
   return `${src.srv}/griddap/${src.id}.json?${encodeURIComponent(q)}`;
 }
@@ -351,6 +371,7 @@ class Grid {
     const iv = vars.map(v => cn.indexOf(v));
     if (iLa < 0 || iLo < 0 || iv.some(i => i < 0) || !rows.length) throw Error('unexpected data format');
     const la = [...new Set(rows.map(r => r[iLa]))].sort((a, b) => a - b);
+    for (const r of rows) if (r[iLo] > 180) r[iLo] -= 360;   // some archives use 0–360° longitudes
     const lo = [...new Set(rows.map(r => r[iLo]))].sort((a, b) => a - b);
     const mla = new Map(la.map((v, i) => [v, i])), mlo = new Map(lo.map((v, i) => [v, i]));
     this.nla = la.length; this.nlo = lo.length; this.la = la; this.lo = lo;
@@ -375,57 +396,99 @@ class Grid {
     return w >= .5 ? s / w : NaN;
   }
 }
-const grids = {}, details = {}, loading = {}, detailRun = {};
-const shortDate = t => t ? new Date(t).toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'}) : 'loaded';
+const grids = {}, details = {}, detailRun = {};
+const shortDate = t => t ? new Date(t).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: when ? 'numeric' : undefined, timeZone: 'UTC'}) : 'loaded';
 // value of variable j of layer key at a point: fine (zoomed) grid first, then the wide grid
 function val(key, j, lat, lon) {
   const d = details[key];
-  if (d) { const v = d.val(j, d.w(lat, lon)); if (v === v) return v; }
   const g = grids[key];
+  if (d && d.forGrid === g) { const v = d.val(j, d.w(lat, lon)); if (v === v) return v; }
   return g ? g.val(j, g.w(lat, lon)) : NaN;
 }
-function load(key) {
-  if (grids[key]) return Promise.resolve(grids[key]);
-  if (loading[key]) return loading[key];
-  status(key, 'loading…');
-  loading[key] = (async () => {
+
+/* ---- History: which archive covers which date ---- */
+const AOML = 'https://erddap.aoml.noaa.gov/hdb/erddap';
+const HIST = {
+  currents: d => [
+    d >= '2017-01-01' && {vars: ['u_current', 'v_current'], label: 'satellite', sources: [[CW, 'noaacwBLENDEDNRTcurrentsDaily', .25], [PFEG, 'noaacwBLENDEDNRTcurrentsDaily', .25]]},
+    d >= '1993-01-01' && {vars: ['ugos', 'vgos'], label: 'satellite (CMEMS)', lon: 'both', sources: [[AOML, `SEA_SURFACE_HEIGHT_${d.slice(0, 4)}_v3`, .25]]},
+    d >= '1992-10-14' && d < '2013-01-01' && {vars: ['u_current', 'v_current'], alt: true, lon: 360, label: 'satellite (Aviso)', sources: [[PFEG, 'erdTAgeo1day', .25]]}],
+  sst: (d, light) => [
+    !light && d >= '2002-06-01' && {vars: ['analysed_sst'], label: 'MUR 1 km', sources: [[PFEG, 'jplMURSST41', .01]]},
+    d >= '1981-09-01' && {vars: ['sst'], alt: true, label: 'OISST 25 km', sources: [[PFEG, 'ncdcOisst21Agg_LonPM180', .25]]}],
+  anom: (d, light) => [
+    !light && d >= '2002-06-01' && {vars: ['sstAnom'], label: 'MUR', sources: [[PFEG, 'jplMURSST41anom1day', .01]]},
+    d >= '1981-09-01' && {vars: ['anom'], alt: true, label: 'OISST', sources: [[PFEG, 'ncdcOisst21Agg_LonPM180', .25]]}],
+  ssh: d => [
+    d >= '2017-01-01' && {vars: ['sla'], label: 'satellite', sources: [[CW, 'noaacwBLENDEDsshDaily', .25]]},
+    d >= '1993-01-01' && {vars: ['sla'], label: 'satellite (CMEMS)', lon: 'both', sources: [[AOML, `SEA_SURFACE_HEIGHT_${d.slice(0, 4)}_v3`, .25]]}],
+  chl: d => [
+    d >= '2018-01-01' && {vars: ['chlor_a'], alt: true, sources: [[CW, 'noaacwNPPN20S3ASCIDINEOFDaily', 1 / 12]]},
+    d >= '2020-01-01' && {vars: ['chlor_a'], alt: true, sources: [[CW, 'noaacwNPPN20VIIRSDINEOFDaily', 1 / 24], [PFEG, 'nesdisVHNnoaaSNPPnoaa20NRTchlaGapfilledDaily', 1 / 24]]}]
+};
+let when = null;          // null = live; otherwise 'YYYY-MM-DD'
+let playing = false;
+const gridCache = new Map();
+function fetchGrid(key, date, light) {
+  const ck = `${key}|${date || 'live'}|${light ? 1 : 0}`;
+  if (gridCache.has(ck)) return gridCache.get(ck);
+  const sets = (date ? HIST[key](date, light) : SPECS[key].sets).filter(Boolean);
+  const p = (async () => {
+    if (!sets.length) throw Object.assign(Error('no data for this date'), {noData: true});
     let err = Error('no source answered');
-    for (const set of SPECS[key].sets) for (const [srv, id, res] of set.sources) {
+    for (const set of sets) for (const [srv, id, res] of set.sources) {
       let down = false;
+      for (const lon360 of set.lon === 'both' ? [false, true] : [set.lon === 360])
       for (const alt of set.alt ? [true, false] : [false, true]) for (const asc of [true, false]) {
         if (down) break;
-        const src = {srv, id, res, vars: set.vars, time: set.time, alt, asc};
+        const src = {srv, id, res, vars: set.vars, time: date || set.time, alt, asc, lon360};
         try {
-          const j = await getJSON(gridURL(src, R, strideFor(R, res)), srv);
+          const j = await getJSON(gridURL(src, R, strideFor(R, res, light ? 25000 : MAX_ROWS)), srv);
           const g = new Grid(j.table, set.vars);
-          g.src = src; grids[key] = g;
-          status(key, shortDate(g.time) + (set.label ? ' · ' + set.label : ''), 'ok');
-          loadDetail(key);
+          g.src = src; g.label = set.label || '';
           return g;
         } catch (e) { err = e; if (e.timeout) down = true; }
       }
     }
     throw err;
   })();
-  loading[key].catch(e => { status(key, 'unavailable', 'bad'); console.warn(key, e); loading[key] = null; });
-  return loading[key];
+  gridCache.set(ck, p);
+  p.catch(() => gridCache.delete(ck));
+  if (gridCache.size > 80) gridCache.delete(gridCache.keys().next().value);
+  return p;
+}
+function load(key) {
+  const date = when, light = playing;
+  if (grids[key] && grids[key].forDate === date) return Promise.resolve(grids[key]);
+  if (!grids[key]) status(key, 'loading…');
+  return fetchGrid(key, date, light).then(g => {
+    if (date !== when) return g;
+    g.forDate = date; grids[key] = g;
+    status(key, shortDate(g.time) + (g.label ? ' · ' + g.label : ''), 'ok');
+    if (!light) loadDetail(key);
+    return g;
+  }, e => {
+    if (date === when) { delete grids[key]; status(key, e.noData ? 'none for this date' : 'unavailable', 'bad'); }
+    console.warn(key, e);
+    throw e;
+  });
 }
 // When zoomed in, fetch the visible area again at full resolution
 async function loadDetail(key) {
   const spec = SPECS[key], g = grids[key];
-  if (!spec.detail || !g || map.getZoom() < spec.detail) return;
+  if (!spec.detail || !g || playing || map.getZoom() < spec.detail) return;
   const b = map.getBounds().pad(.3), r1 = x => Math.round(x * 10) / 10;
   const box = {S: r1(Math.max(R.S, b.getSouth())), N: r1(Math.min(R.N, b.getNorth())), W: r1(Math.max(R.W, b.getWest())), E: r1(Math.min(R.E, b.getEast()))};
   if (box.N <= box.S || box.E <= box.W) return;
   const v = map.getBounds(), d = details[key];
   const stride = strideFor(box, g.src.res, DETAIL_ROWS);
-  if (d && d.box.S <= v.getSouth() && d.box.N >= v.getNorth() && d.box.W <= v.getWest() && d.box.E >= v.getEast() && d.stride <= stride) return;
+  if (d && d.forGrid === g && d.box.S <= v.getSouth() && d.box.N >= v.getNorth() && d.box.W <= v.getWest() && d.box.E >= v.getEast() && d.stride <= stride) return;
   if (stride >= strideFor(R, g.src.res)) return;   // no finer than what we have
   const run = detailRun[key] = (detailRun[key] || 0) + 1;
   try {
     const j = await getJSON(gridURL(g.src, box, stride), g.src.srv);
-    if (run !== detailRun[key]) return;
-    const dg = new Grid(j.table, g.src.vars); dg.box = box; dg.stride = stride;
+    if (run !== detailRun[key] || grids[key] !== g) return;
+    const dg = new Grid(j.table, g.src.vars); dg.box = box; dg.stride = stride; dg.forGrid = g;
     details[key] = dg;
     if (overlay !== 'none' && OV[overlay].grid === key) redraw();
   } catch (e) { console.warn('detail', key, e); }
@@ -901,7 +964,7 @@ function pumpTC() {
 }
 async function updateInshore() {
   renderLegend();
-  if (!$('inshore').checked || map.getZoom() < INSHORE_ZOOM) { tcLayer.clearLayers(); for (const k in tcMarkers) delete tcMarkers[k]; tcQueue = []; return; }
+  if (!$('inshore').checked || when || map.getZoom() < INSHORE_ZOOM) { tcLayer.clearLayers(); for (const k in tcMarkers) delete tcMarkers[k]; tcQueue = []; return; }
   let list;
   try { list = await tcStationList(); } catch (e) { status('inshore', 'unavailable', 'bad'); tcStations = null; return; }
   const b = map.getBounds().pad(.1);
@@ -971,6 +1034,59 @@ $('buoys').onchange = e => {
   if (e.target.checked) { buoyLayer.addTo(map); if (!buoysLoaded) { buoysLoaded = true; loadBuoys(); } }
   else map.removeLayer(buoyLayer);
 };
+
+/* ================= Date picker & time-lapse ================= */
+const today = () => new Date().toLocaleDateString('en-CA');
+$('tDate').max = today();
+function addStep(d, step, n) {
+  const t = new Date(d + 'T12:00:00Z');
+  if (step === 'day') t.setUTCDate(t.getUTCDate() + n);
+  else if (step === 'week') t.setUTCDate(t.getUTCDate() + 7 * n);
+  else if (step === 'month') t.setUTCMonth(t.getUTCMonth() + n);
+  else t.setUTCFullYear(t.getUTCFullYear() + n);
+  return t.toISOString().slice(0, 10);
+}
+const fmtDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'});
+function neededKeys() { const k = new Set(); if ($('animate').checked || overlay === 'speed') k.add('currents'); if (overlay !== 'none') k.add(OV[overlay].grid); return [...k]; }
+async function goto(date) {
+  if (date && date >= today()) date = null;
+  const prev = when;
+  when = date;
+  for (const k in grids) delete grids[k];
+  for (const k in details) delete details[k];
+  $('tLive').classList.toggle('on', !when);
+  $('tDate').value = when || today();
+  $('tLabel').textContent = when ? fmtDay(when) : 'Live · today';
+  // live-only layers: inshore predictions and buoys follow today
+  if (!when !== !prev) {
+    if (when) { map.removeLayer(buoyLayer); tcLayer.clearLayers(); for (const k in tcMarkers) delete tcMarkers[k]; dropStatus('inshore'); dropStatus('buoys'); }
+    else { if ($('buoys').checked) buoyLayer.addTo(map); updateInshore(); }
+  }
+  const need = neededKeys();
+  for (const k of Object.keys(SPECS)) if (!need.includes(k)) dropStatus(k);   // only list what is shown for this date
+  await Promise.allSettled(need.map(load));
+  if (when === date) redraw();
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+async function play() {
+  if (!when) { await goto(addStep(today(), $('tStep').value, -12)); }
+  playing = true; $('tPlay').textContent = 'Pause'; $('tPlay').classList.add('on');
+  while (playing) {
+    const t0 = performance.now(), next = addStep(when, $('tStep').value, 1);
+    if (next >= today()) break;
+    neededKeys().forEach(k => fetchGrid(k, addStep(next, $('tStep').value, 1), true).catch(() => {}));   // preload the frame after
+    await goto(next);
+    await sleep(Math.max(0, +$('tSpeed').value - (performance.now() - t0)));
+  }
+  stopPlay();
+}
+function stopPlay() { playing = false; $('tPlay').textContent = 'Play'; $('tPlay').classList.remove('on'); if (when) { for (const k in grids) delete grids[k]; goto(when); } }
+$('tLive').onclick = () => { playing = false; goto(null); };
+$('tDate').onchange = e => { playing = false; e.target.value && goto(e.target.value); };
+$('tPrev').onclick = () => { playing = false; goto(addStep(when || today(), $('tStep').value, -1)); };
+$('tNext').onclick = () => { playing = false; if (when) goto(addStep(when, $('tStep').value, 1)); };
+$('tPlay').onclick = () => playing ? (playing = false) : play();
+L.DomEvent.disableClickPropagation($('timebar'));
 
 /* ================= Mobile panel & start ================= */
 $('togglePanel').onclick = () => { $('panel').classList.toggle('open'); $('togglePanel').textContent = $('panel').classList.contains('open') ? 'Close' : 'Layers'; };

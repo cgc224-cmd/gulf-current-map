@@ -201,7 +201,10 @@ const BASES = {
            labels: L.tileLayer(esri('Canvas/World_Dark_Gray_Reference'), {pane: 'labels', maxZoom: 19, maxNativeZoom: 16})},
   sat:    {name: 'Satellite', tiles: L.tileLayer(esri('World_Imagery'), {maxZoom: 20, maxNativeZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics'}),
            labels: L.tileLayer(esri('Reference/World_Boundaries_and_Places'), {pane: 'labels', maxZoom: 20, maxNativeZoom: 19})},
-  chart:  {name: 'Chart', tiles: L.tileLayer(CHART, {maxZoom: 19, maxNativeZoom: 16, attribution: 'NOAA Office of Coast Survey'})},
+  chart:  {name: 'Chart', tiles: L.featureGroup([
+             L.tileLayer(CHART, {maxZoom: 19, maxNativeZoom: 16, attribution: 'NOAA Office of Coast Survey'}),
+             L.tileLayer.wms('https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/NOAAChartDisplay/MapServer/exts/MaritimeChartService/WMSServer',
+               {layers: '1,2,3,4,5,6,7,10,11', format: 'image/png', transparent: true, version: '1.3.0', tileSize: 512, maxZoom: 20, attribution: 'NOAA ENC', display_params: JSON.stringify({ECDISParameters: {version: '10.9', DynamicParameters: {Parameter: [{name: 'DisplayDepthUnits', value: 2}, {name: 'DisplayCategory', value: '1,2,4'}]}}})})])},
   relief: {name: 'Bottom', tiles: L.tileLayer(esri('Ocean/World_Ocean_Base'), {maxZoom: 19, maxNativeZoom: 13, attribution: 'Esri, GEBCO, NOAA, DeLorme'}),
            labels: L.tileLayer(esri('Ocean/World_Ocean_Reference'), {pane: 'labels', maxZoom: 19, maxNativeZoom: 13})}
 };
@@ -213,11 +216,12 @@ function setBase(k) {
   b.tiles.addTo(map).bringToBack();
   if (b.labels && $('labels').checked) b.labels.addTo(map);
   document.querySelectorAll('[data-base]').forEach(x => x.classList.toggle('on', x.dataset.base === k));
-  if (k === 'sat' && overlay !== 'none') setOverlay('none');   // let the flats and bars show through
+  if ((k === 'sat' || k === 'chart') && overlay !== 'none') setOverlay('none');   // let the flats, bars and chart show through
   updateLand();
 }
 $('labels').onchange = () => setBase(baseKey);
-const chartOver = L.tileLayer(CHART, {pane: 'labels', maxZoom: 19, maxNativeZoom: 16, opacity: .75});
+const chartOver = L.tileLayer.wms('https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/NOAAChartDisplay/MapServer/exts/MaritimeChartService/WMSServer',
+  {layers: '1,2,3,4,5,6,7,10,11', format: 'image/png', transparent: true, version: '1.3.0', tileSize: 512, pane: 'labels', maxZoom: 20, opacity: .85, display_params: JSON.stringify({ECDISParameters: {version: '10.9', DynamicParameters: {Parameter: [{name: 'DisplayDepthUnits', value: 2}, {name: 'DisplayCategory', value: '1,2,4'}]}}})});
 
 // Chart depths from NOAA electronic navigational charts: depth contours, soundings, seabed and obstructions
 const ENC = 'https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/NOAAChartDisplay/MapServer/exts/MaritimeChartService/WMSServer';
